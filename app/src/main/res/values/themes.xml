@@ -6,6 +6,8 @@
         <item name="colorOnPrimary">@color/on_ink</item>
         <item name="colorSecondary">@color/ink</item>
         <item name="colorOnSecondary">@color/on_ink</item>
+        <item name="android:layoutDirection">rtl</item>
+        <item name="android:textDirection">locale</item>
         <item name="android:windowBackground">@color/bg</item>
         <item name="android:statusBarColor">@color/bg</item>
         <item name="android:navigationBarColor">@color/bg</item>

@@ -162,7 +162,7 @@ class MainActivity : AppCompatActivity() {
                         status.setTextColor(getColor(R.color.ok))
                     }
                     entry.status == "fallback" -> {
-                        status.text = getString(R.string.status_sent) + " (emoji)"
+                        status.text = getString(R.string.status_emoji)
                         status.setTextColor(getColor(R.color.warn))
                     }
                     entry.status == "failed" -> {
@@ -170,7 +170,7 @@ class MainActivity : AppCompatActivity() {
                         status.setTextColor(getColor(R.color.bad))
                     }
                     else -> {
-                        status.text = entry.status
+                        status.text = getString(R.string.status_error)
                         status.setTextColor(getColor(R.color.bad))
                     }
                 }

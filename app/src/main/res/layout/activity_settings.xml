@@ -157,7 +157,9 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
             android:background="@color/surface"
+            android:gravity="start"
             android:inputType="textUri"
+            android:textDirection="ltr"
             android:padding="10dp"
             android:textColor="@color/text"
             android:textSize="14sp" />

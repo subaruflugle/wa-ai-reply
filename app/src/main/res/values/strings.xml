@@ -17,6 +17,7 @@
     <string name="log_count">كل الردود المحفوظة: %1$d</string>
     <string name="log_empty">مفيش ردود لسه.</string>
     <string name="status_sent">اتبعت</string>
+    <string name="status_emoji">اتبعت (إيموجي بدل الرد)</string>
     <string name="status_failed">الإرسال فشل</string>
     <string name="status_error">مشكلة</string>
 
