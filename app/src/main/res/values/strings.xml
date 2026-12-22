@@ -16,7 +16,7 @@
     <string name="log_title">الردود الأخيرة</string>
     <string name="log_count">كل الردود المحفوظة: %1$d</string>
     <string name="log_empty">مفيش ردود لسه.</string>
-    <string name="status_sent">اتبعت</string>
+    <string name="status_sent">اتبعت ووصلت</string>
     <string name="status_emoji">اتبعت، إيموجي بدل الرد</string>
     <string name="status_failed">الإرسال فشل</string>
     <string name="status_error">مشكلة</string>
@@ -55,6 +55,8 @@
     <string name="diag_counts">إشعارات وصلت: %1$d، منها واتساب: %2$d</string>
     <string name="diag_last">آخر إشعار: %1$s</string>
     <string name="diag_never">لسه مفيش إشعار وصل</string>
+    <string name="roundtrip_ok">اختبار الرد: النتيجة دخلت الـIntent بمفتاحها الصح</string>
+    <string name="roundtrip_fail">اختبار الرد: النتيجة مش دخلت الـIntent</string>
     <string name="test_running">بنجرّب الخدمة…</string>
     <string name="test_button">جرّب الخدمة</string>
     <string name="test_ok">الذكاء الاصطناعي رد: %1$s</string>
@@ -69,6 +71,7 @@
     <string name="st_no_action">الإشعار مفيهوش زرار رد</string>
     <string name="st_duplicate">نفس الإشعار اتشاف قبل كده</string>
     <string name="st_limit">وصلت الحد الأقصى للردود في الساعة</string>
+    <string name="st_attempted">محاولة إرسال، مش متأكد إنها وصلت</string>
     <string name="st_stale">الإشعار اتغير أو اختفى قبل الإرسال، والرد ما اتبعتش لحد تاني</string>
     <string name="st_send_failed">الرد اتكوّن بس الإرسال فشل</string>
 </resources>

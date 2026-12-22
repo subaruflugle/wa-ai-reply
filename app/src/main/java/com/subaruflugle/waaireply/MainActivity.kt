@@ -29,6 +29,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var log: ReplyLog
     private lateinit var adapter: ReplyAdapter
     private val timeFormat = SimpleDateFormat("dd/MM HH:mm", Locale.getDefault())
+    private val ROUNDTRIP_OK = "selftest_ok"
+    private val ROUNDTRIP_FAIL = "selftest_fail"
     private val clockFormat = SimpleDateFormat("dd/MM HH:mm:ss", Locale.getDefault())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -83,6 +85,7 @@ class MainActivity : AppCompatActivity() {
             button.isEnabled = false
             Toast.makeText(this, R.string.test_running, Toast.LENGTH_SHORT).show()
             scope.launch {
+                val roundTrip = roundTripCheck()
                 val outcome = AiClient.reply(this@MainActivity, "selftest", "تجربة", "اختبار الاتصال", false, true)
                 val rowLog = ReplyLog(this@MainActivity)
                 val message = when (outcome) {
@@ -95,6 +98,7 @@ class MainActivity : AppCompatActivity() {
                         getString(R.string.test_fail, outcome.reason)
                     }
                 }
+                rowLog.add("اختبار", "اختبار", "", "", if (roundTrip) ROUNDTRIP_OK else ROUNDTRIP_FAIL)
                 rowLog.close()
                 runOnUiThread {
                     Toast.makeText(this@MainActivity, message, Toast.LENGTH_LONG).show()
@@ -164,11 +168,28 @@ class MainActivity : AppCompatActivity() {
         refresh()
     }
 
+    /** Proves the results really land in the intent under the RemoteInput's own key. */
+    private fun roundTripCheck(): Boolean = try {
+        val key = "wa_ai_reply_selftest"
+        val input = android.app.RemoteInput.Builder(key).build()
+        val results = android.os.Bundle()
+        results.putCharSequence(key, "اختبار")
+        val intent = android.content.Intent()
+        android.app.RemoteInput.addResultsToIntent(arrayOf(input), intent, results)
+        val back = android.app.RemoteInput.getResultsFromIntent(intent)?.getCharSequence(key)?.toString()
+        back == "اختبار"
+    } catch (t: Throwable) {
+        false
+    }
+
     private fun statusLabel(status: String): Pair<String, Int> = when {
         status == WaReplyListener.STATUS_SENT -> getString(R.string.status_sent) to R.color.ok
         status == WaReplyListener.STATUS_FALLBACK -> getString(R.string.status_emoji) to R.color.warn
         status == WaReplyListener.STATUS_SEND_FAILED -> getString(R.string.st_send_failed) to R.color.bad
         status == WaReplyListener.STATUS_STALE -> getString(R.string.st_stale) to R.color.warn
+        status == WaReplyListener.STATUS_ATTEMPTED -> getString(R.string.st_attempted) to R.color.warn
+        status == ROUNDTRIP_OK -> getString(R.string.roundtrip_ok) to R.color.ok
+        status == ROUNDTRIP_FAIL -> getString(R.string.roundtrip_fail) to R.color.bad
         status.startsWith(WaReplyListener.STATUS_ERROR) ->
             getString(R.string.status_error) + " " + status.removePrefix(WaReplyListener.STATUS_ERROR) to R.color.bad
         status == WaReplyListener.STATUS_CONNECTED -> getString(R.string.st_connected) to R.color.text_dim

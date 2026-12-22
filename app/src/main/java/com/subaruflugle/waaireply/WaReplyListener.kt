@@ -138,15 +138,15 @@ class WaReplyListener : NotificationListenerService() {
                     is AiClient.Outcome.Ok -> {
                         val result = deliver(target, outcome.reply)
                         rowLog.add(chat, sender, text, outcome.reply, result)
-                        if (result == STATUS_SENT) Prefs.markReply(this@WaReplyListener)
+                        if (result == STATUS_SENT || result == STATUS_ATTEMPTED) Prefs.markReply(this@WaReplyListener)
                     }
                     is AiClient.Outcome.Fail -> {
                         val result = deliver(target, FALLBACK)
                         rowLog.add(
                             chat, sender, text, FALLBACK,
-                            if (result == STATUS_SENT) STATUS_FALLBACK else result + " " + outcome.reason
+                            if (result == STATUS_SENT || result == STATUS_ATTEMPTED) STATUS_FALLBACK else result + " " + outcome.reason
                         )
-                        if (result == STATUS_SENT) Prefs.markReply(this@WaReplyListener)
+                        if (result == STATUS_SENT || result == STATUS_ATTEMPTED) Prefs.markReply(this@WaReplyListener)
                     }
                 }
             } finally {
@@ -215,46 +215,27 @@ class WaReplyListener : NotificationListenerService() {
      * gone, so a reply is never sent through a PendingIntent from another chat.
      */
     private fun liveReplyAction(target: Target): Notification.Action? {
-        val live = try {
-            activeNotifications
-        } catch (t: Throwable) {
-            null
-        } ?: return null
-        val same = live.firstOrNull { it.key == target.key }
-            ?: live.firstOrNull { it.tag == target.tag && it.id == target.id && it.packageName == target.packageName }
-            ?: return null
+        val same = liveNotification(target) ?: return null
         val notification = same.notification ?: return null
         val shortcut = notification.shortcutId
         if (target.shortcut != null && shortcut != null && shortcut != target.shortcut) return null
         return findReplyAction(notification)
     }
 
-    /** Returns the status to store for this reply. */
-    private fun deliver(target: Target, text: String): String {
-        val live = liveReplyAction(target)
-        if (live == null) {
-            // The notification changed or vanished during the AI call. Do not guess a chat.
-            return STATUS_STALE
-        }
-        return if (sendReply(live, text)) STATUS_SENT else STATUS_SEND_FAILED
-    }
-
-    private fun findReplyAction(notification: Notification): Notification.Action? {
-        val actions = notification.actions ?: return null
-        for (action in actions) {
-            if (action == null) continue
-            val inputs = action.remoteInputs ?: continue
-            if (inputs.any { it != null && it.allowFreeFormInput }) return action
-        }
-        return null
-    }
-
+    /**
+     * The canonical RemoteInput reply: the action's own PendingIntent, the exact resultKey
+     * from action.remoteInputs, results attached with RemoteInput.addResultsToIntent, and
+     * send(context, 0, intent). Returns false only when the system refuses the send.
+     */
     private fun sendReply(action: Notification.Action, text: String): Boolean {
-        val inputs = action.remoteInputs?.filterNotNull()?.toTypedArray() ?: return false
-        val input = inputs.firstOrNull { it.allowFreeFormInput } ?: return false
+        val inputs = action.remoteInputs?.filterNotNull()?.toTypedArray()
+        if (inputs == null || inputs.isEmpty()) return false
         val intent = Intent()
         val results = Bundle()
-        results.putCharSequence(input.resultKey, text)
+        for (input in inputs) {
+            if (input.allowFreeFormInput) results.putCharSequence(input.resultKey, text)
+        }
+        if (results.isEmpty) return false
         RemoteInput.addResultsToIntent(inputs, intent, results)
         intent.clipData = ClipData.newPlainText("reply", text)
         return try {
@@ -264,6 +245,43 @@ class WaReplyListener : NotificationListenerService() {
             Log.w(TAG, "reply send failed", t)
             false
         }
+    }
+
+    private fun liveNotification(target: Target): StatusBarNotification? {
+        val live = try {
+            activeNotifications
+        } catch (t: Throwable) {
+            null
+        } ?: return null
+        return live.firstOrNull { it.key == target.key }
+            ?: live.firstOrNull { it.tag == target.tag && it.id == target.id && it.packageName == target.packageName }
+    }
+
+    /**
+     * WhatsApp shows the newest message of a chat in its notification. If our reply shows up
+     * there within a few seconds, it really was accepted; otherwise we cannot claim delivery.
+     */
+    private fun confirmed(target: Target, text: String): Boolean {
+        val wanted = text.trim()
+        repeat(4) {
+            Thread.sleep(700)
+            val notification = liveNotification(target)?.notification ?: return false
+            val style = try {
+                NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(notification)
+            } catch (t: Throwable) {
+                null
+            }
+            val messages = style?.messages ?: return@repeat
+            if (messages.any { it.text?.toString()?.trim() == wanted }) return true
+        }
+        return false
+    }
+
+    /** Returns the status to store for this reply. */
+    private fun deliver(target: Target, text: String): String {
+        val live = liveReplyAction(target) ?: return STATUS_STALE
+        if (!sendReply(live, text)) return STATUS_SEND_FAILED
+        return if (confirmed(target, text)) STATUS_SENT else STATUS_ATTEMPTED
     }
 
     companion object {
@@ -290,6 +308,7 @@ class WaReplyListener : NotificationListenerService() {
         const val STATUS_FALLBACK = "fallback"
         const val STATUS_SEND_FAILED = "send_failed"
         const val STATUS_STALE = "skip_stale"
+        const val STATUS_ATTEMPTED = "attempted"
         const val STATUS_ERROR = "error"
     }
 }
