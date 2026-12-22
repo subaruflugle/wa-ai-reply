@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">واتساب AI</string>
+    <string name="service_label">الرد التلقائي على واتساب</string>
+
+    <string name="subtitle">يقرا إشعارات واتساب بس، ويرد عليها بالذكاء الاصطناعي من زرار الرد اللي جوه الإشعار.</string>
+    <string name="access_title">صلاحية قراءة الإشعارات</string>
+    <string name="access_granted">الصلاحية مفتوحة</string>
+    <string name="access_missing">الصلاحية مقفولة — لازم تفتحها من إعدادات أندرويد</string>
+    <string name="access_button">افتح إعدادات الصلاحية</string>
+    <string name="enable_label">الرد التلقائي</string>
+    <string name="enabled_on">شغال — أي رسالة واتساب جديدة هيتكتب لها رد.</string>
+    <string name="enabled_off">مقفول — التطبيق مش هيرد على حاجة.</string>
+    <string name="settings">الإعدادات</string>
+    <string name="clear_log">امسح السجل</string>
+    <string name="log_title">آخر الردود</string>
+    <string name="log_empty">مفيش ردود لسه.</string>
+    <string name="status_sent">اتبعت</string>
+    <string name="status_failed">الإرسال فشل</string>
+    <string name="status_error">مشكلة</string>
+
+    <string name="groups_label">رد على رسايل الجروبات كمان</string>
+    <string name="groups_hint">مقفول افتراضيًا — الرد في جروب باسمك مغامرة.</string>
+    <string name="instructions_label">تعليمات للرد</string>
+    <string name="instructions_hint">مثال: رد بالمصري، جملة واحدة، من غير إيموجي.</string>
+    <string name="model_label">الموديل</string>
+    <string name="endpoint_label">عنوان الخدمة</string>
+    <string name="max_label">أقصى عدد ردود في الساعة</string>
+    <string name="cooldown_label">أقل وقت بين كل رد والتاني في نفس الشات (دقايق)</string>
+    <string name="save">حفظ</string>
+    <string name="saved">اتحفظ</string>
+</resources>

@@ -1,0 +1,145 @@
+package com.subaruflugle.waaireply
+
+import android.content.Context
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.BufferedReader
+import java.net.HttpURLConnection
+import java.net.URL
+
+/**
+ * Talks to the Workers AI chat endpoint (the same one the Mo AI app uses) and keeps
+ * a short rolling history per chat so replies read like a conversation, not one-shots.
+ */
+object AiClient {
+
+    sealed class Outcome {
+        data class Ok(val reply: String) : Outcome()
+        data class Fail(val reason: String) : Outcome()
+    }
+
+    private class Turn(val role: String, val content: String)
+
+    private val history = LinkedHashMap<String, ArrayDeque<Turn>>()
+    private const val HISTORY_TURNS = 6
+
+    private fun remember(chatKey: String, role: String, content: String) {
+        synchronized(history) {
+            val list = history.getOrPut(chatKey) { ArrayDeque() }
+            list.addLast(Turn(role, content))
+            while (list.size > HISTORY_TURNS) list.removeFirst()
+        }
+    }
+
+    private fun recent(chatKey: String): List<Turn> = synchronized(history) {
+        history[chatKey]?.toList() ?: emptyList()
+    }
+
+    suspend fun reply(
+        context: Context,
+        chatKey: String,
+        sender: String,
+        message: String,
+        isGroup: Boolean,
+        hasText: Boolean
+    ): Outcome = withContext(Dispatchers.IO) {
+        val base = Prefs.endpoint(context).trimEnd('/')
+        val prompt = buildString {
+            append("إنت بترد على واتساب بدل صاحب الرقم، بالنيابة عنه، ومحادثة زي أي شات مع AI.\n")
+            if (isGroup) append("الرسالة في جروب اسمه ") else append("الرسالة من ")
+            append(sender)
+            append(".\n")
+            if (hasText) {
+                append("نص الرسالة: \"")
+                append(message)
+                append("\"\n")
+            } else {
+                append("الرسالة اللي وصلت ملهاش نص — ممكن تكون ملصق أو صورة أو فويس أو رياكشن. ")
+                append("رد عليها كأنك شفتها: إيموجي مناسب أو سطر قصير يقول إنك وصلت أو مستني التفاصيل.\n")
+            }
+            append("اكتب الرد المناسب بس: قصير، طبيعي، بنفس لغة الرسالة وبلهجة المرسل. ")
+            append("من غير أي مقدمة أو شرح، ومن غير علامات اقتباس حوالين الرد.\n")
+            val extra = Prefs.instructions(context).trim()
+            if (extra.isNotEmpty()) {
+                append("تعليمات صاحب الرقم: ")
+                append(extra)
+                append('\n')
+            }
+        }
+
+        val messages = JSONArray()
+        for (turn in recent(chatKey)) {
+            messages.put(
+                JSONObject().apply {
+                    put("role", turn.role)
+                    put("content", turn.content)
+                }
+            )
+        }
+        messages.put(
+            JSONObject().apply {
+                put("role", "user")
+                put("content", prompt)
+            }
+        )
+
+        val body = JSONObject().apply {
+            put("uid", Prefs.uid(context))
+            put("model", Prefs.model(context))
+            put("messages", messages)
+        }.toString()
+
+        var conn: HttpURLConnection? = null
+        try {
+            val url = URL(base + "/api/chat")
+            conn = (url.openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = 20000
+                readTimeout = 60000
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                setRequestProperty("Accept", "application/json")
+            }
+            conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+            val code = conn.responseCode
+            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+            val text = stream?.bufferedReader()?.use(BufferedReader::readText).orEmpty()
+            if (code !in 200..299) {
+                val msg = try {
+                    JSONObject(text).optString("error")
+                } catch (t: Throwable) {
+                    ""
+                }
+                return@withContext Outcome.Fail(if (msg.isNotBlank()) msg else "HTTP " + code)
+            }
+            val answer = try {
+                JSONObject(text).optString("answer").trim()
+            } catch (t: Throwable) {
+                ""
+            }
+            if (answer.isEmpty()) {
+                Outcome.Fail("empty answer")
+            } else {
+                val clean = clean(answer)
+                remember(chatKey, "user", message.ifBlank { "[media]" })
+                remember(chatKey, "assistant", clean)
+                Outcome.Ok(clean)
+            }
+        } catch (t: Throwable) {
+            Outcome.Fail(t.message ?: t.javaClass.simpleName)
+        } finally {
+            conn?.disconnect()
+        }
+    }
+
+    private fun clean(raw: String): String {
+        var s = raw.trim()
+        if (s.length > 1 && s.startsWith("\"") && s.endsWith("\"")) {
+            s = s.substring(1, s.length - 1).trim()
+        }
+        s = s.replace(Regex("^```[a-zA-Z]*\\s*"), "").replace(Regex("\\s*```$"), "")
+        return s.trim()
+    }
+}
