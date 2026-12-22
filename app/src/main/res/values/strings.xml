@@ -34,9 +34,9 @@
     <string name="save">حفظ</string>
     <string name="saved">اتحفظ</string>
     <string name="setup_title">اختار وابدأ</string>
-    <string name="setup_step1">١) اختار الموديل</string>
-    <string name="setup_step2">٢) اختار الشخصية</string>
-    <string name="setup_step3">٣) فعّل قراءة الإشعارات</string>
+    <string name="setup_step1">١. اختار الموديل</string>
+    <string name="setup_step2">٢. اختار الشخصية</string>
+    <string name="setup_step3">٣. فعّل قراءة الإشعارات</string>
     <string name="setup_start">يلا نبدأ</string>
     <string name="service_channel">الحالة</string>
     <string name="service_title">واتساب AI شغال</string>
