@@ -7,7 +7,7 @@ import android.database.sqlite.SQLiteOpenHelper
 
 /** Every reply ever sent, one row each, in the order they happened. */
 class ReplyLog(context: Context) :
-    SQLiteOpenHelper(context.applicationContext, "replies.db", null, 2) {
+    SQLiteOpenHelper(context.applicationContext, "replies.db", null, 3) {
 
     data class Entry(
         val id: Long,
@@ -16,7 +16,8 @@ class ReplyLog(context: Context) :
         val sender: String,
         val incoming: String,
         val reply: String,
-        val status: String
+        val status: String,
+        val detail: String
     )
 
     override fun onCreate(db: SQLiteDatabase) {
@@ -28,7 +29,8 @@ class ReplyLog(context: Context) :
                 "sender TEXT NOT NULL," +
                 "incoming TEXT NOT NULL," +
                 "reply TEXT NOT NULL," +
-                "status TEXT NOT NULL)"
+                "status TEXT NOT NULL," +
+                "detail TEXT NOT NULL DEFAULT '')"
         )
     }
 
@@ -36,9 +38,12 @@ class ReplyLog(context: Context) :
         if (oldVersion < 2) {
             db.execSQL("ALTER TABLE replies ADD COLUMN chat TEXT NOT NULL DEFAULT ''")
         }
+        if (oldVersion < 3) {
+            db.execSQL("ALTER TABLE replies ADD COLUMN detail TEXT NOT NULL DEFAULT ''")
+        }
     }
 
-    fun add(chat: String, sender: String, incoming: String, reply: String, status: String) {
+    fun add(chat: String, sender: String, incoming: String, reply: String, status: String, detail: String = "") {
         val values = ContentValues().apply {
             put("ts", System.currentTimeMillis())
             put("chat", chat)
@@ -46,6 +51,7 @@ class ReplyLog(context: Context) :
             put("incoming", incoming)
             put("reply", reply)
             put("status", status)
+            put("detail", detail)
         }
         writableDatabase.insert("replies", null, values)
     }
@@ -64,7 +70,8 @@ class ReplyLog(context: Context) :
                             sender = c.getString(c.getColumnIndexOrThrow("sender")),
                             incoming = c.getString(c.getColumnIndexOrThrow("incoming")),
                             reply = c.getString(c.getColumnIndexOrThrow("reply")),
-                            status = c.getString(c.getColumnIndexOrThrow("status"))
+                            status = c.getString(c.getColumnIndexOrThrow("status")),
+                            detail = c.getString(c.getColumnIndexOrThrow("detail"))
                         )
                     )
                 }

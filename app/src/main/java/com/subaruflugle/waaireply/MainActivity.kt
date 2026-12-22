@@ -108,6 +108,19 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        findViewById<MaterialButton>(R.id.instantButton).setOnClickListener { button ->
+            button.isEnabled = false
+            scope.launch {
+                val service = WaReplyListener.current()
+                val result = service?.instantProbe() ?: getString(R.string.instant_no_service)
+                runOnUiThread {
+                    Toast.makeText(this@MainActivity, result, Toast.LENGTH_LONG).show()
+                    button.isEnabled = true
+                    refresh()
+                }
+            }
+        }
+
         findViewById<MaterialButton>(R.id.clearButton).setOnClickListener {
             log.clear()
             refresh()
@@ -241,6 +254,7 @@ class MainActivity : AppCompatActivity() {
             private val incoming: TextView = view.findViewById(R.id.incoming)
             private val reply: TextView = view.findViewById(R.id.reply)
             private val status: TextView = view.findViewById(R.id.status)
+            private val detail: TextView = view.findViewById(R.id.detail)
 
             fun bind(entry: ReplyLog.Entry) {
                 chat.text = entry.chat.ifBlank { entry.sender }
@@ -252,6 +266,8 @@ class MainActivity : AppCompatActivity() {
                 val label = statusLabel(entry.status)
                 status.text = label.first
                 status.setTextColor(getColor(label.second))
+                detail.text = entry.detail
+                detail.visibility = if (entry.detail.isBlank()) View.GONE else View.VISIBLE
             }
         }
     }

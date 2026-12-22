@@ -30,8 +30,11 @@ class WaReplyListener : NotificationListenerService() {
         val packageName: String,
         val shortcut: String?,
         val chat: String,
+        val postedAt: Long,
         val captured: Notification.Action
     )
+
+    private data class Delivery(val status: String, val detail: String)
 
     private data class Incoming(
         val sender: String,
@@ -47,12 +50,14 @@ class WaReplyListener : NotificationListenerService() {
 
     override fun onListenerConnected() {
         connected = true
+        instance = this
         Prefs.markListener(this, true)
         ReplyLog(this).use { it.add("", "", "", "", STATUS_CONNECTED) }
     }
 
     override fun onListenerDisconnected() {
         connected = false
+        if (instance === this) instance = null
         Prefs.markListener(this, false)
     }
 
@@ -120,6 +125,7 @@ class WaReplyListener : NotificationListenerService() {
             packageName = sbn.packageName,
             shortcut = notification.shortcutId,
             chat = incoming.chat,
+            postedAt = sbn.postTime,
             captured = action
         )
 
@@ -137,16 +143,18 @@ class WaReplyListener : NotificationListenerService() {
                 when (outcome) {
                     is AiClient.Outcome.Ok -> {
                         val result = deliver(target, outcome.reply)
-                        rowLog.add(chat, sender, text, outcome.reply, result)
-                        if (result == STATUS_SENT || result == STATUS_ATTEMPTED) Prefs.markReply(this@WaReplyListener)
+                        rowLog.add(chat, sender, text, outcome.reply, result.status, result.detail)
+                        if (result.status == STATUS_SENT || result.status == STATUS_ATTEMPTED) Prefs.markReply(this@WaReplyListener)
                     }
                     is AiClient.Outcome.Fail -> {
                         val result = deliver(target, FALLBACK)
                         rowLog.add(
                             chat, sender, text, FALLBACK,
-                            if (result == STATUS_SENT || result == STATUS_ATTEMPTED) STATUS_FALLBACK else result + " " + outcome.reason
+                            if (result.status == STATUS_SENT || result.status == STATUS_ATTEMPTED) STATUS_FALLBACK
+                            else result.status + " " + outcome.reason,
+                            result.detail
                         )
-                        if (result == STATUS_SENT || result == STATUS_ATTEMPTED) Prefs.markReply(this@WaReplyListener)
+                        if (result.status == STATUS_SENT || result.status == STATUS_ATTEMPTED) Prefs.markReply(this@WaReplyListener)
                     }
                 }
             } finally {
@@ -287,11 +295,91 @@ class WaReplyListener : NotificationListenerService() {
         return false
     }
 
-    /** Returns the status to store for this reply. */
-    private fun deliver(target: Target, text: String): String {
-        val live = liveReplyAction(target) ?: return STATUS_STALE
-        if (!sendReply(live, text)) return STATUS_SEND_FAILED
-        return if (confirmed(target, text)) STATUS_SENT else STATUS_ATTEMPTED
+    private fun detailOf(target: Target, liveAtSend: Boolean, sincePostMs: Long, confirmed: Boolean): String {
+        val ms = if (sincePostMs < 0) "?" else sincePostMs.toString()
+        return "بعد " + ms + "ms من الإشعار، الإشعار موجود=" + (if (liveAtSend) "أيوه" else "لأ") +
+            "، tag=" + (target.tag ?: "-") + "، id=" + target.id +
+            "، shortcut=" + (target.shortcut ?: "-") +
+            "، الرد ظهر في الإشعار=" + (if (confirmed) "أيوه" else "لأ")
+    }
+
+    /** Returns the status to store for this reply, plus what happened on the way. */
+    private fun deliver(target: Target, text: String): Delivery {
+        val live = liveReplyAction(target)
+        if (live == null) {
+            return Delivery(STATUS_STALE, detailOf(target, false, -1, false))
+        }
+        val started = System.currentTimeMillis()
+        val accepted = sendReply(live, text)
+        val sincePost = if (target.postedAt > 0) started - target.postedAt else -1
+        if (!accepted) {
+            return Delivery(STATUS_SEND_FAILED, detailOf(target, true, sincePost, false))
+        }
+        val confirmedNow = confirmed(target, text)
+        return Delivery(
+            if (confirmedNow) STATUS_SENT else STATUS_ATTEMPTED,
+            detailOf(target, true, sincePost, confirmedNow)
+        )
+    }
+
+    /**
+     * Diagnostic: replies to the newest WhatsApp notification right now, with no AI in the
+     * way, and reports whether it landed. Separates "the route is refused" from "too slow".
+     */
+    fun instantProbe(): String {
+        val live = try {
+            activeNotifications
+        } catch (t: Throwable) {
+            null
+        } ?: return "الخدمة مش متصلة بنظام الإشعارات"
+        var newest: StatusBarNotification? = null
+        for (sbn in live) {
+            if (sbn.packageName !in PACKAGES) continue
+            val notification = sbn.notification ?: continue
+            if (notification.flags and Notification.FLAG_GROUP_SUMMARY != 0) continue
+            if (findReplyAction(notification) == null) continue
+            if (newest == null || sbn.postTime > newest!!.postTime) newest = sbn
+        }
+        val sbn = newest ?: return "مفيش إشعار واتساب دلوقتي فيه زرار رد"
+        val notification = sbn.notification ?: return "الإشعار مش مقروء"
+        val action = findReplyAction(notification) ?: return "الإشعار مفيهوش زرار رد"
+        val incoming = readMessage(notification)
+        val target = Target(
+            key = sbn.key,
+            tag = sbn.tag,
+            id = sbn.id,
+            packageName = sbn.packageName,
+            shortcut = notification.shortcutId,
+            chat = incoming?.chat ?: "",
+            postedAt = sbn.postTime,
+            captured = action
+        )
+        val probeText = "اختبار فوري"
+        val started = System.currentTimeMillis()
+        val accepted = sendReply(action, probeText)
+        val sincePost = if (sbn.postTime > 0) started - sbn.postTime else -1
+        val confirmedNow = accepted && confirmed(target, probeText)
+        val detail = detailOf(target, true, sincePost, confirmedNow)
+        val rowLog = ReplyLog(this)
+        try {
+            rowLog.add(
+                target.chat,
+                incoming?.sender ?: "",
+                incoming?.text ?: "",
+                probeText,
+                if (!accepted) STATUS_SEND_FAILED else if (confirmedNow) STATUS_SENT else STATUS_ATTEMPTED,
+                detail
+            )
+        } finally {
+            rowLog.close()
+        }
+        return if (!accepted) {
+            "النظام رفض الإرسال: " + detail
+        } else if (confirmedNow) {
+            "الرد الفوري وصل: " + detail
+        } else {
+            "الرد الفوري اتبعت بس مش ظاهر في الإشعار: " + detail
+        }
     }
 
     companion object {
@@ -301,6 +389,11 @@ class WaReplyListener : NotificationListenerService() {
         @Volatile
         var connected = false
             private set
+
+        @Volatile
+        private var instance: WaReplyListener? = null
+
+        fun current(): WaReplyListener? = instance
 
         val PACKAGES = setOf("com.whatsapp", "com.whatsapp.w4b")
 
