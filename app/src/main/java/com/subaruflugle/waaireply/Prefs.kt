@@ -46,7 +46,7 @@ object Prefs {
     fun enabled(c: Context): Boolean = sp(c).getBoolean("enabled", false)
     fun setEnabled(c: Context, v: Boolean) = sp(c).edit().putBoolean("enabled", v).apply()
 
-    fun groups(c: Context): Boolean = sp(c).getBoolean("groups", false)
+    fun groups(c: Context): Boolean = sp(c).getBoolean("groups", true)
     fun setGroups(c: Context, v: Boolean) = sp(c).edit().putBoolean("groups", v).apply()
 
     fun instructions(c: Context): String = sp(c).getString("instructions", "") ?: ""

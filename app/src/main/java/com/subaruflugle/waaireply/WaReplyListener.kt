@@ -1,6 +1,7 @@
 package com.subaruflugle.waaireply
 
 import android.app.Notification
+import android.app.RemoteInput
 import android.content.ClipData
 import android.content.Intent
 import android.os.Bundle
@@ -8,7 +9,6 @@ import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Log
 import androidx.core.app.NotificationCompat
-import androidx.core.app.RemoteInput
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob

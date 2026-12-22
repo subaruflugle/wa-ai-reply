@@ -21,7 +21,7 @@
 
     <string name="personality_label">Personality</string>
     <string name="groups_label">Also reply in group chats</string>
-    <string name="groups_hint">Off by default — answering a group in your name is risky.</string>
+    <string name="groups_hint">On by default. Muted groups send no notification, so nothing is answered there.</string>
     <string name="instructions_label">Reply instructions</string>
     <string name="instructions_hint">For example: Egyptian Arabic, one sentence, no emoji.</string>
     <string name="model_label">Model</string>

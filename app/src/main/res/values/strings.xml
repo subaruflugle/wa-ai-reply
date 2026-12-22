@@ -21,7 +21,7 @@
 
     <string name="personality_label">الشخصية</string>
     <string name="groups_label">رد على رسايل الجروبات كمان</string>
-    <string name="groups_hint">مقفول افتراضيًا — الرد في جروب باسمك مغامرة.</string>
+    <string name="groups_hint">شغال افتراضيًا. الجروبات المكتومة مش بتطلع إشعار أصلًا، فمفيش رد فيها.</string>
     <string name="instructions_label">تعليمات للرد</string>
     <string name="instructions_hint">مثال: رد بالمصري، جملة واحدة، من غير إيموجي.</string>
     <string name="model_label">الموديل</string>
