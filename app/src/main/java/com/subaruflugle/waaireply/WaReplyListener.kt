@@ -110,11 +110,6 @@ class WaReplyListener : NotificationListenerService() {
             log.use { it.add(incoming.chat, incoming.sender, incoming.text, "", STATUS_DUPLICATE) }
             return
         }
-        if (Prefs.repliesLastHour(this) >= Prefs.maxPerHour(this)) {
-            log.use { it.add(incoming.chat, incoming.sender, incoming.text, "", STATUS_LIMIT) }
-            return
-        }
-
         Prefs.markSeen(this, messageKey)
         log.close()
 
@@ -445,7 +440,6 @@ class WaReplyListener : NotificationListenerService() {
         const val STATUS_GROUP_OFF = "skip_group_off"
         const val STATUS_NO_ACTION = "skip_no_action"
         const val STATUS_DUPLICATE = "skip_duplicate"
-        const val STATUS_LIMIT = "skip_limit"
         const val STATUS_SENT = "sent"
         const val STATUS_FALLBACK = "fallback"
         const val STATUS_SEND_FAILED = "send_failed"

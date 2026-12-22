@@ -230,7 +230,6 @@ class MainActivity : AppCompatActivity() {
         status == WaReplyListener.STATUS_GROUP_OFF -> getString(R.string.st_group_off) to R.color.text_dim
         status == WaReplyListener.STATUS_NO_ACTION -> getString(R.string.st_no_action) to R.color.bad
         status == WaReplyListener.STATUS_DUPLICATE -> getString(R.string.st_duplicate) to R.color.text_dim
-        status == WaReplyListener.STATUS_LIMIT -> getString(R.string.st_limit) to R.color.warn
         else -> status to R.color.text_dim
     }
 

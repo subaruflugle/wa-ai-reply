@@ -28,7 +28,7 @@
     <string name="instructions_hint">مثال: رد بالمصري، جملة واحدة، من غير إيموجي.</string>
     <string name="model_label">الموديل</string>
     <string name="endpoint_label">عنوان الخدمة</string>
-    <string name="max_label">أقصى عدد ردود في الساعة</string>
+    <string name="unlimited_replies_note">عدد الردود غير محدود من التطبيق. قد تظل هناك حدود يومية من خدمة الذكاء الاصطناعي نفسها.</string>
     <string name="cooldown_label">الفاصل بين كل رد والتاني في نفس الشات، بالثواني</string>
     <string name="queue_note">لو حد بعت كذا رسالة ورا بعض، كل رسالة ليها رد لوحدها بالترتيب. ملاحظة: واتساب بيجمع الرسايل اللي ورا بعض في إشعار واحد، وساعتها الرد بيبقى واحد.</string>
     <string name="save">حفظ</string>
@@ -72,7 +72,6 @@
     <string name="st_group_off">رسالة جروب والرد على الجروبات مقفول</string>
     <string name="st_no_action">الإشعار مفيهوش زرار رد</string>
     <string name="st_duplicate">نفس الإشعار اتشاف قبل كده</string>
-    <string name="st_limit">وصلت الحد الأقصى للردود في الساعة</string>
     <string name="st_attempted">محاولة إرسال، مش متأكد إنها وصلت</string>
     <string name="st_stale">الإشعار اتغير أو اختفى قبل الإرسال، والرد ما اتبعتش لحد تاني</string>
     <string name="st_send_failed">الرد اتكوّن بس الإرسال فشل</string>

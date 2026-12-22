@@ -19,13 +19,11 @@ class SettingsActivity : AppCompatActivity() {
         val instructions = findViewById<EditText>(R.id.instructions)
         val model = findViewById<Spinner>(R.id.model)
         val personality = findViewById<Spinner>(R.id.personality)
-        val maxPerHour = findViewById<EditText>(R.id.maxPerHour)
         val cooldown = findViewById<EditText>(R.id.cooldown)
         val endpoint = findViewById<EditText>(R.id.endpoint)
 
         groups.isChecked = Prefs.groups(this)
         instructions.setText(Prefs.instructions(this))
-        maxPerHour.setText(Prefs.maxPerHour(this).toString())
         cooldown.setText(Prefs.gapSeconds(this).toString())
         endpoint.setText(Prefs.endpoint(this))
 
@@ -45,7 +43,6 @@ class SettingsActivity : AppCompatActivity() {
         findViewById<MaterialButton>(R.id.save).setOnClickListener {
             Prefs.setGroups(this, groups.isChecked)
             Prefs.setInstructions(this, instructions.text.toString().trim())
-            Prefs.setMaxPerHour(this, maxPerHour.text.toString().toIntOrNull()?.coerceIn(1, 200) ?: 30)
             Prefs.setGapSeconds(this, cooldown.text.toString().toIntOrNull()?.coerceIn(0, 60) ?: 2)
             val url = endpoint.text.toString().trim()
             Prefs.setEndpoint(this, if (url.isBlank()) Prefs.DEFAULT_ENDPOINT else url)

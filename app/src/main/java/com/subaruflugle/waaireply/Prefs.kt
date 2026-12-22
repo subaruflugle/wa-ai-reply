@@ -66,9 +66,6 @@ object Prefs {
 
     fun setModel(c: Context, v: String) = sp(c).edit().putString("model", v).apply()
 
-    fun maxPerHour(c: Context): Int = sp(c).getInt("maxPerHour", 30)
-    fun setMaxPerHour(c: Context, v: Int) = sp(c).edit().putInt("maxPerHour", v).apply()
-
     /** Pause between two replies in the same chat, in seconds. */
     /** Chat fallback through accessibility: on unless he turns it off. */
     fun chatFallback(c: Context): Boolean = sp(c).getBoolean("chatFallback", true)
@@ -112,18 +109,6 @@ object Prefs {
         val o = stamps(c)
         o.put(key, System.currentTimeMillis())
         save(c, o)
-    }
-
-    fun repliesLastHour(c: Context): Int {
-        val o = stamps(c)
-        val cut = System.currentTimeMillis() - 3600_000L
-        var n = 0
-        val keys = o.keys()
-        while (keys.hasNext()) {
-            val k = keys.next()
-            if (k.startsWith("reply:") && o.optLong(k, 0) >= cut) n++
-        }
-        return n
     }
 
     fun markReply(c: Context) {

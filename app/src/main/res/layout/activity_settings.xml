@@ -101,20 +101,9 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            android:text="@string/max_label"
-            android:textColor="@color/text"
-            android:textSize="15sp" />
-
-        <EditText
-            android:id="@+id/maxPerHour"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:background="@color/surface"
-            android:inputType="number"
-            android:padding="10dp"
-            android:textColor="@color/text"
-            android:textSize="14sp" />
+            android:text="@string/unlimited_replies_note"
+            android:textColor="@color/text_dim"
+            android:textSize="13sp" />
 
         <TextView
             android:layout_width="match_parent"
