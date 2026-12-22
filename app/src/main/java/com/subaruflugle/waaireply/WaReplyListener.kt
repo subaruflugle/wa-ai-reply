@@ -31,7 +31,8 @@ class WaReplyListener : NotificationListenerService() {
         val shortcut: String?,
         val chat: String,
         val postedAt: Long,
-        val captured: Notification.Action
+        val captured: Notification.Action,
+        val contentIntent: android.app.PendingIntent?
     )
 
     private data class Delivery(val status: String, val detail: String)
@@ -126,7 +127,8 @@ class WaReplyListener : NotificationListenerService() {
             shortcut = notification.shortcutId,
             chat = incoming.chat,
             postedAt = sbn.postTime,
-            captured = action
+            captured = action,
+            contentIntent = notification.contentIntent
         )
 
         val sender = incoming.sender
@@ -337,9 +339,24 @@ class WaReplyListener : NotificationListenerService() {
             }
         }
 
+        val notificationDetail = detailOf(target, live != null, sincePost, false, true, retried = true)
+
+        // The notification route did not land. Use the chat route when it is available.
+        if (Prefs.chatFallback(this)) {
+            val service = ReplyAccessibilityService.current()
+            if (service == null || !ReplyAccessibilityService.isEnabled(this)) {
+                return Delivery(STATUS_NO_ACCESSIBILITY, notificationDetail)
+            }
+            val ok = service.sendThroughChat(target.packageName, target.contentIntent, text)
+            return Delivery(
+                if (ok) STATUS_CHAT_SENT else STATUS_CHAT_FAILED,
+                notificationDetail + "، الشات=" + (if (ok) "اتبعت" else "فشل")
+            )
+        }
+
         return Delivery(
             if (accepted) STATUS_ATTEMPTED else STATUS_SEND_FAILED,
-            detailOf(target, live != null, sincePost, false, true, retried = true)
+            notificationDetail
         )
     }
 
@@ -373,7 +390,8 @@ class WaReplyListener : NotificationListenerService() {
             shortcut = notification.shortcutId,
             chat = incoming?.chat ?: "",
             postedAt = sbn.postTime,
-            captured = action
+            captured = action,
+            contentIntent = notification.contentIntent
         )
         val probeText = "اختبار فوري"
         val started = System.currentTimeMillis()
@@ -433,6 +451,9 @@ class WaReplyListener : NotificationListenerService() {
         const val STATUS_SEND_FAILED = "send_failed"
         const val STATUS_STALE = "skip_stale"
         const val STATUS_ATTEMPTED = "attempted"
+        const val STATUS_CHAT_SENT = "chat_sent"
+        const val STATUS_CHAT_FAILED = "chat_failed"
+        const val STATUS_NO_ACCESSIBILITY = "no_accessibility"
         const val STATUS_ERROR = "error"
     }
 }

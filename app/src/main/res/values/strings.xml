@@ -76,4 +76,15 @@
     <string name="st_attempted">محاولة إرسال، مش متأكد إنها وصلت</string>
     <string name="st_stale">الإشعار اتغير أو اختفى قبل الإرسال، والرد ما اتبعتش لحد تاني</string>
     <string name="st_send_failed">الرد اتكوّن بس الإرسال فشل</string>
+    <string name="a11y_label">الرد عن طريق الشات</string>
+    <string name="a11y_description">يفتح الشات ويكتب الرد ويبعته لما الرد من الإشعار ما يوصلش.</string>
+    <string name="a11y_title">الرد عن طريق الشات</string>
+    <string name="a11y_on">مفعّل: لو رد الإشعار ما وصلش، التطبيق هيفتح الشات ويكتب الرد ويبعته.</string>
+    <string name="a11y_off">مقفول: من غير ما تفعّله، أي رد الإشعار ما يوصلش مش هيتعوّض.</string>
+    <string name="a11y_button">افتح إعدادات إمكانية الوصول</string>
+    <string name="a11y_steps">من الإعدادات: إمكانية الوصول ثم الرد عن طريق الشات ثم شغّله.</string>
+    <string name="a11y_locked_note">لازم الشاشة تكون مفتوحة والتليفون مش مقفول عشان المسار ده يشتغل.</string>
+    <string name="st_chat_sent">اتبعت عن طريق الشات</string>
+    <string name="st_no_a11y">رد الإشعار ما وصلش، وخدمة الشات مش مفعّلة</string>
+    <string name="st_chat_failed">رد الإشعار ما وصلش، ومحاولة الشات فشلت</string>
 </resources>

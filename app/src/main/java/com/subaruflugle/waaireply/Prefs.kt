@@ -70,6 +70,10 @@ object Prefs {
     fun setMaxPerHour(c: Context, v: Int) = sp(c).edit().putInt("maxPerHour", v).apply()
 
     /** Pause between two replies in the same chat, in seconds. */
+    /** Chat fallback through accessibility: on unless he turns it off. */
+    fun chatFallback(c: Context): Boolean = sp(c).getBoolean("chatFallback", true)
+    fun setChatFallback(c: Context, v: Boolean) = sp(c).edit().putBoolean("chatFallback", v).apply()
+
     fun gapSeconds(c: Context): Int = sp(c).getInt("gapSeconds", 2)
     fun setGapSeconds(c: Context, v: Int) = sp(c).edit().putInt("gapSeconds", v).apply()
 

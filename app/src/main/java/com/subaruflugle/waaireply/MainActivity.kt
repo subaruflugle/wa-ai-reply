@@ -108,6 +108,14 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        findViewById<MaterialButton>(R.id.a11yButton).setOnClickListener {
+            try {
+                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            } catch (t: Throwable) {
+                startActivity(Intent(Settings.ACTION_SETTINGS))
+            }
+        }
+
         findViewById<MaterialButton>(R.id.instantButton).setOnClickListener { button ->
             button.isEnabled = false
             scope.launch {
@@ -175,6 +183,11 @@ class MainActivity : AppCompatActivity() {
         }
         findViewById<TextView>(R.id.diagCounts).text =
             getString(R.string.diag_counts, Prefs.seenTotal(this), Prefs.seenWhatsapp(this))
+        val a11yOn = ReplyAccessibilityService.isEnabled(this)
+        findViewById<TextView>(R.id.a11yState).apply {
+            text = getString(if (a11yOn) R.string.a11y_on else R.string.a11y_off)
+            setTextColor(getColor(if (a11yOn) R.color.ok else R.color.warn))
+        }
         val last = Prefs.lastEvent(this)
         findViewById<TextView>(R.id.diagLast).text =
             if (last <= 0L) getString(R.string.diag_never) else getString(R.string.diag_last, clockFormat.format(Date(last)))
@@ -201,6 +214,9 @@ class MainActivity : AppCompatActivity() {
         status == WaReplyListener.STATUS_SEND_FAILED -> getString(R.string.st_send_failed) to R.color.bad
         status == WaReplyListener.STATUS_STALE -> getString(R.string.st_stale) to R.color.warn
         status == WaReplyListener.STATUS_ATTEMPTED -> getString(R.string.st_attempted) to R.color.warn
+        status == WaReplyListener.STATUS_CHAT_SENT -> getString(R.string.st_chat_sent) to R.color.ok
+        status == WaReplyListener.STATUS_CHAT_FAILED -> getString(R.string.st_chat_failed) to R.color.bad
+        status == WaReplyListener.STATUS_NO_ACCESSIBILITY -> getString(R.string.st_no_a11y) to R.color.bad
         status == ROUNDTRIP_OK -> getString(R.string.roundtrip_ok) to R.color.ok
         status == ROUNDTRIP_FAIL -> getString(R.string.roundtrip_fail) to R.color.bad
         status.startsWith(WaReplyListener.STATUS_ERROR) ->
