@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">WhatsApp AI</string>
+    <string name="app_name">مـتــغـيـر Ai</string>
     <string name="service_label">WhatsApp auto reply</string>
 
     <string name="subtitle">Reads WhatsApp notifications only, and answers them with AI through the notification\'s own reply action.</string>

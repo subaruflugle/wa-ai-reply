@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">واتساب AI</string>
-    <string name="service_label">الرد التلقائي على واتساب</string>
+    <string name="app_name">مـتــغـيـر Ai</string>
+    <string name="service_label">مـتــغـيـر Ai — الرد التلقائي</string>
 
     <string name="subtitle">يقرا إشعارات واتساب بس، ويرد عليها بالذكاء الاصطناعي من زرار الرد اللي جوه الإشعار.</string>
     <string name="access_title">صلاحية قراءة الإشعارات</string>
