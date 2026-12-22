@@ -1,7 +1,9 @@
 package com.subaruflugle.waaireply
 
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.os.PowerManager
 import android.provider.Settings
 import android.view.LayoutInflater
 import android.view.View
@@ -36,7 +38,26 @@ class MainActivity : AppCompatActivity() {
 
         findViewById<SwitchCompat>(R.id.enableSwitch).setOnCheckedChangeListener { _, checked ->
             Prefs.setEnabled(this, checked)
+            if (checked) ReplyService.start(this) else ReplyService.stop(this)
             render()
+        }
+
+        findViewById<MaterialButton>(R.id.batteryButton).setOnClickListener {
+            val power = getSystemService(PowerManager::class.java)
+            if (power != null && power.isIgnoringBatteryOptimizations(packageName)) {
+                render()
+                return@setOnClickListener
+            }
+            try {
+                startActivity(
+                    Intent(
+                        Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                        Uri.parse("package:" + packageName)
+                    )
+                )
+            } catch (t: Throwable) {
+                startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+            }
         }
 
         findViewById<MaterialButton>(R.id.accessButton).setOnClickListener {
@@ -59,6 +80,11 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (!Prefs.setupDone(this)) {
+            startActivity(Intent(this, SetupActivity::class.java))
+        } else if (Prefs.running(this)) {
+            ReplyService.start(this)
+        }
         render()
     }
 
@@ -73,6 +99,16 @@ class MainActivity : AppCompatActivity() {
         }
         findViewById<TextView>(R.id.enableState).text =
             getString(if (enabled) R.string.enabled_on else R.string.enabled_off)
+        findViewById<SwitchCompat>(R.id.enableSwitch).isEnabled = Prefs.setupDone(this)
+
+        val power = getSystemService(PowerManager::class.java)
+        val exempt = power != null && power.isIgnoringBatteryOptimizations(packageName)
+        findViewById<TextView>(R.id.batteryState).apply {
+            text = getString(if (exempt) R.string.battery_on else R.string.battery_off)
+            setTextColor(getColor(if (exempt) R.color.ok else R.color.text_dim))
+        }
+        findViewById<MaterialButton>(R.id.batteryButton).visibility =
+            if (exempt) View.GONE else View.VISIBLE
         refresh()
     }
 

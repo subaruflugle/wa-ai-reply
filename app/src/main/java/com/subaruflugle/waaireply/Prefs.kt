@@ -10,6 +10,15 @@ object Prefs {
     const val DEFAULT_ENDPOINT = "https://mo-ai-api.adhm60160.workers.dev"
     const val DEFAULT_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
 
+    data class Personality(val id: String, val label: String, val prompt: String)
+
+    val PERSONALITIES = listOf(
+        Personality("masry", "مصري خفيف", "رد بالمصري، خفيف وودود، جملة قصيرة."),
+        Personality("short", "جاد ومختصر", "رد جاد ومختصر جدًا، من غير هزار ولا إيموجي."),
+        Personality("fun", "ودود ومرح", "رد ودود ومرح، وإيموجي بسيط في الآخر."),
+        Personality("formal", "رسمي", "رد رسمي مؤدب بالفصحى.")
+    )
+
     val MODELS = listOf(
         "@cf/meta/llama-3.3-70b-instruct-fp8-fast" to "Llama 3.3 70B",
         "@cf/google/gemma-4-26b-a4b-it" to "Gemma 4",
@@ -20,6 +29,19 @@ object Prefs {
 
     private fun sp(c: Context): SharedPreferences =
         c.applicationContext.getSharedPreferences("wa_ai_reply", Context.MODE_PRIVATE)
+
+    fun setupDone(c: Context): Boolean = sp(c).getBoolean("setupDone", false)
+    fun setSetupDone(c: Context, v: Boolean) = sp(c).edit().putBoolean("setupDone", v).apply()
+
+    fun personality(c: Context): Personality {
+        val id = sp(c).getString("personality", PERSONALITIES[0].id) ?: PERSONALITIES[0].id
+        return PERSONALITIES.firstOrNull { it.id == id } ?: PERSONALITIES[0]
+    }
+
+    fun setPersonality(c: Context, id: String) = sp(c).edit().putString("personality", id).apply()
+
+    /** True only after setup is finished and the user turned auto reply on. */
+    fun running(c: Context): Boolean = setupDone(c) && enabled(c)
 
     fun enabled(c: Context): Boolean = sp(c).getBoolean("enabled", false)
     fun setEnabled(c: Context, v: Boolean) = sp(c).edit().putBoolean("enabled", v).apply()

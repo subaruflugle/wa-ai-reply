@@ -18,6 +18,7 @@ class SettingsActivity : AppCompatActivity() {
         val groups = findViewById<SwitchCompat>(R.id.groupsSwitch)
         val instructions = findViewById<EditText>(R.id.instructions)
         val model = findViewById<Spinner>(R.id.model)
+        val personality = findViewById<Spinner>(R.id.personality)
         val maxPerHour = findViewById<EditText>(R.id.maxPerHour)
         val cooldown = findViewById<EditText>(R.id.cooldown)
         val endpoint = findViewById<EditText>(R.id.endpoint)
@@ -27,6 +28,14 @@ class SettingsActivity : AppCompatActivity() {
         maxPerHour.setText(Prefs.maxPerHour(this).toString())
         cooldown.setText(Prefs.cooldownMinutes(this).toString())
         endpoint.setText(Prefs.endpoint(this))
+
+        personality.adapter = ArrayAdapter(
+            this,
+            android.R.layout.simple_spinner_dropdown_item,
+            Prefs.PERSONALITIES.map { it.label }
+        )
+        val personalityIndex = Prefs.PERSONALITIES.indexOfFirst { it.id == Prefs.personality(this).id }
+        if (personalityIndex >= 0) personality.setSelection(personalityIndex)
 
         val labels = Prefs.MODELS.map { it.second }
         model.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, labels)
@@ -42,6 +51,8 @@ class SettingsActivity : AppCompatActivity() {
             Prefs.setEndpoint(this, if (url.isBlank()) Prefs.DEFAULT_ENDPOINT else url)
             val index = model.selectedItemPosition.coerceIn(0, Prefs.MODELS.size - 1)
             Prefs.setModel(this, Prefs.MODELS[index].first)
+            val pIndex = personality.selectedItemPosition.coerceIn(0, Prefs.PERSONALITIES.size - 1)
+            Prefs.setPersonality(this, Prefs.PERSONALITIES[pIndex].id)
             Toast.makeText(this, R.string.saved, Toast.LENGTH_SHORT).show()
             finish()
         }

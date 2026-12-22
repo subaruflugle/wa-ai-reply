@@ -61,6 +61,9 @@ object AiClient {
             }
             append("اكتب الرد المناسب بس: قصير، طبيعي، بنفس لغة الرسالة وبلهجة المرسل. ")
             append("من غير أي مقدمة أو شرح، ومن غير علامات اقتباس حوالين الرد.\n")
+            append("الشخصية المطلوبة: ")
+            append(Prefs.personality(context).prompt)
+            append('\n')
             val extra = Prefs.instructions(context).trim()
             if (extra.isNotEmpty()) {
                 append("تعليمات صاحب الرقم: ")

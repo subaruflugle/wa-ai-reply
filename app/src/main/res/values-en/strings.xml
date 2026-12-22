@@ -19,6 +19,7 @@
     <string name="status_failed">Send failed</string>
     <string name="status_error">Problem</string>
 
+    <string name="personality_label">Personality</string>
     <string name="groups_label">Also reply in group chats</string>
     <string name="groups_hint">Off by default — answering a group in your name is risky.</string>
     <string name="instructions_label">Reply instructions</string>
@@ -29,4 +30,16 @@
     <string name="cooldown_label">Minutes between replies in the same chat</string>
     <string name="save">Save</string>
     <string name="saved">Saved</string>
+    <string name="setup_title">Set it up</string>
+    <string name="setup_step1">1) Pick a model</string>
+    <string name="setup_step2">2) Pick a personality</string>
+    <string name="setup_step3">3) Turn on notification access</string>
+    <string name="setup_start">Start</string>
+    <string name="service_channel">Status</string>
+    <string name="service_title">WhatsApp AI is running</string>
+    <string name="service_text">Answering WhatsApp notifications with AI</string>
+    <string name="battery_title">Battery</string>
+    <string name="battery_button">Stop the system from closing it</string>
+    <string name="battery_on">The system will not close it in the background</string>
+    <string name="battery_off">The system may close it in the background — tap the button</string>
 </resources>

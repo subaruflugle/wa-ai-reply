@@ -42,7 +42,7 @@ class WaReplyListener : NotificationListenerService() {
 
     private fun handle(sbn: StatusBarNotification) {
         if (sbn.packageName !in PACKAGES) return
-        if (!Prefs.enabled(this)) return
+        if (!Prefs.running(this)) return
         val notification = sbn.notification ?: return
         if (notification.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
 
