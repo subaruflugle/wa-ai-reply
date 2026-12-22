@@ -8,7 +8,7 @@ import java.util.UUID
 object Prefs {
 
     const val DEFAULT_ENDPOINT = "https://mo-ai-api.adhm60160.workers.dev"
-    const val DEFAULT_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+    const val DEFAULT_MODEL = "@cf/mistralai/mistral-small-3.1-24b-instruct"
 
     data class Personality(val id: String, val label: String, val prompt: String)
 
@@ -20,11 +20,11 @@ object Prefs {
     )
 
     val MODELS = listOf(
-        "@cf/meta/llama-3.3-70b-instruct-fp8-fast" to "Llama 3.3 70B",
+        "@cf/mistralai/mistral-small-3.1-24b-instruct" to "Mistral Small 3.1 (الأسرع)",
+        "@cf/zai-org/glm-4.7-flash" to "GLM 4.7 Flash",
         "@cf/google/gemma-4-26b-a4b-it" to "Gemma 4",
-        "@cf/qwen/qwen3.8-27b" to "Qwen 3.8",
-        "@cf/mistralai/mistral-small-3.1-24b-instruct" to "Mistral Small 3.1",
-        "@cf/zai-org/glm-4.7-flash" to "GLM 4.7 Flash"
+        "@cf/meta/llama-3.3-70b-instruct-fp8-fast" to "Llama 3.3 70B",
+        "@cf/qwen/qwen3.8-27b" to "Qwen 3.8"
     )
 
     private fun sp(c: Context): SharedPreferences =
