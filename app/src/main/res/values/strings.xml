@@ -1,16 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">مـتــغـيـر Ai</string>
-    <string name="service_label">مـتــغـيـر Ai — الرد التلقائي</string>
+    <string name="service_label">مـتــغـيـر Ai، الرد التلقائي</string>
 
     <string name="subtitle">يقرا إشعارات واتساب بس، ويرد عليها بالذكاء الاصطناعي من زرار الرد اللي جوه الإشعار.</string>
     <string name="access_title">صلاحية قراءة الإشعارات</string>
     <string name="access_granted">الصلاحية مفتوحة</string>
-    <string name="access_missing">الصلاحية مقفولة — لازم تفتحها من إعدادات أندرويد</string>
+    <string name="access_missing">الصلاحية مقفولة، لازم تفتحها من إعدادات أندرويد</string>
     <string name="access_button">افتح إعدادات الصلاحية</string>
     <string name="enable_label">الرد التلقائي</string>
-    <string name="enabled_on">شغال — أي رسالة واتساب جديدة هيتكتب لها رد.</string>
-    <string name="enabled_off">مقفول — التطبيق مش هيرد على حاجة.</string>
+    <string name="enabled_on">شغال، أي رسالة واتساب جديدة هيتكتب لها رد.</string>
+    <string name="enabled_off">مقفول، التطبيق مش هيرد على حاجة.</string>
     <string name="settings">الإعدادات</string>
     <string name="clear_log">امسح السجل</string>
     <string name="log_title">الردود الأخيرة</string>
@@ -34,9 +34,9 @@
     <string name="save">حفظ</string>
     <string name="saved">اتحفظ</string>
     <string name="setup_title">اختار وابدأ</string>
-    <string name="setup_step1">1) اختار الموديل</string>
-    <string name="setup_step2">2) اختار الشخصية</string>
-    <string name="setup_step3">3) فعّل قراءة الإشعارات</string>
+    <string name="setup_step1">١) اختار الموديل</string>
+    <string name="setup_step2">٢) اختار الشخصية</string>
+    <string name="setup_step3">٣) فعّل قراءة الإشعارات</string>
     <string name="setup_start">يلا نبدأ</string>
     <string name="service_channel">الحالة</string>
     <string name="service_title">واتساب AI شغال</string>
@@ -44,5 +44,5 @@
     <string name="battery_title">البطارية</string>
     <string name="battery_button">منع النظام من إيقاف التطبيق</string>
     <string name="battery_on">النظام مش هيوقف التطبيق في الخلفية</string>
-    <string name="battery_off">النظام ممكن يوقف التطبيق في الخلفية — دوس الزرار</string>
+    <string name="battery_off">النظام ممكن يوقف التطبيق في الخلفية، دوس الزرار</string>
 </resources>
