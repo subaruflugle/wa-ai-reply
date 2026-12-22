@@ -9,12 +9,17 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.SwitchCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.button.MaterialButton
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -24,6 +29,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var log: ReplyLog
     private lateinit var adapter: ReplyAdapter
     private val timeFormat = SimpleDateFormat("dd/MM HH:mm", Locale.getDefault())
+    private val clockFormat = SimpleDateFormat("dd/MM HH:mm:ss", Locale.getDefault())
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -72,6 +79,31 @@ class MainActivity : AppCompatActivity() {
             startActivity(Intent(this, SettingsActivity::class.java))
         }
 
+        findViewById<MaterialButton>(R.id.testButton).setOnClickListener { button ->
+            button.isEnabled = false
+            Toast.makeText(this, R.string.test_running, Toast.LENGTH_SHORT).show()
+            scope.launch {
+                val outcome = AiClient.reply(this@MainActivity, "selftest", "تجربة", "اختبار الاتصال", false, true)
+                val rowLog = ReplyLog(this@MainActivity)
+                val message = when (outcome) {
+                    is AiClient.Outcome.Ok -> {
+                        rowLog.add("تجربة", "تجربة", "اختبار الاتصال", outcome.reply, WaReplyListener.STATUS_SENT)
+                        getString(R.string.test_ok, outcome.reply)
+                    }
+                    is AiClient.Outcome.Fail -> {
+                        rowLog.add("تجربة", "تجربة", "اختبار الاتصال", "", WaReplyListener.STATUS_ERROR + " " + outcome.reason)
+                        getString(R.string.test_fail, outcome.reason)
+                    }
+                }
+                rowLog.close()
+                runOnUiThread {
+                    Toast.makeText(this@MainActivity, message, Toast.LENGTH_LONG).show()
+                    button.isEnabled = true
+                    refresh()
+                }
+            }
+        }
+
         findViewById<MaterialButton>(R.id.clearButton).setOnClickListener {
             log.clear()
             refresh()
@@ -109,7 +141,46 @@ class MainActivity : AppCompatActivity() {
         }
         findViewById<MaterialButton>(R.id.batteryButton).visibility =
             if (exempt) View.GONE else View.VISIBLE
+
+        val listenerOn = WaReplyListener.connected || Prefs.listenerWasConnected(this)
+        findViewById<TextView>(R.id.diagAccess).apply {
+            text = getString(if (granted) R.string.diag_access_ok else R.string.diag_access_no)
+            setTextColor(getColor(if (granted) R.color.ok else R.color.warn))
+        }
+        findViewById<TextView>(R.id.diagListener).apply {
+            text = getString(if (listenerOn) R.string.diag_listener_ok else R.string.diag_listener_no)
+            setTextColor(getColor(if (listenerOn) R.color.ok else R.color.warn))
+        }
+        val serviceOn = Prefs.serviceRunning(this)
+        findViewById<TextView>(R.id.diagService).apply {
+            text = getString(if (serviceOn) R.string.diag_service_ok else R.string.diag_service_no)
+            setTextColor(getColor(if (serviceOn) R.color.ok else R.color.text_dim))
+        }
+        findViewById<TextView>(R.id.diagCounts).text =
+            getString(R.string.diag_counts, Prefs.seenTotal(this), Prefs.seenWhatsapp(this))
+        val last = Prefs.lastEvent(this)
+        findViewById<TextView>(R.id.diagLast).text =
+            if (last <= 0L) getString(R.string.diag_never) else getString(R.string.diag_last, clockFormat.format(Date(last)))
         refresh()
+    }
+
+    private fun statusLabel(status: String): Pair<String, Int> = when {
+        status == WaReplyListener.STATUS_SENT -> getString(R.string.status_sent) to R.color.ok
+        status == WaReplyListener.STATUS_FALLBACK -> getString(R.string.status_emoji) to R.color.warn
+        status == WaReplyListener.STATUS_SEND_FAILED -> getString(R.string.st_send_failed) to R.color.bad
+        status.startsWith(WaReplyListener.STATUS_ERROR) ->
+            getString(R.string.status_error) + " " + status.removePrefix(WaReplyListener.STATUS_ERROR) to R.color.bad
+        status == WaReplyListener.STATUS_CONNECTED -> getString(R.string.st_connected) to R.color.text_dim
+        status == WaReplyListener.STATUS_NO_SETUP -> getString(R.string.st_no_setup) to R.color.warn
+        status == WaReplyListener.STATUS_OFF -> getString(R.string.st_off) to R.color.warn
+        status == WaReplyListener.STATUS_GROUP_SUMMARY -> getString(R.string.st_group_summary) to R.color.text_dim
+        status == WaReplyListener.STATUS_NO_TEXT -> getString(R.string.st_no_text) to R.color.warn
+        status == WaReplyListener.STATUS_SELF -> getString(R.string.st_self) to R.color.text_dim
+        status == WaReplyListener.STATUS_GROUP_OFF -> getString(R.string.st_group_off) to R.color.text_dim
+        status == WaReplyListener.STATUS_NO_ACTION -> getString(R.string.st_no_action) to R.color.bad
+        status == WaReplyListener.STATUS_DUPLICATE -> getString(R.string.st_duplicate) to R.color.text_dim
+        status == WaReplyListener.STATUS_LIMIT -> getString(R.string.st_limit) to R.color.warn
+        else -> status to R.color.text_dim
     }
 
     private fun refresh() {
@@ -156,24 +227,9 @@ class MainActivity : AppCompatActivity() {
                 incoming.text = if (entry.incoming.isBlank()) "—" else entry.incoming
                 reply.text = entry.reply
                 reply.visibility = if (entry.reply.isBlank()) View.GONE else View.VISIBLE
-                when {
-                    entry.status == "sent" -> {
-                        status.text = getString(R.string.status_sent)
-                        status.setTextColor(getColor(R.color.ok))
-                    }
-                    entry.status == "fallback" -> {
-                        status.text = getString(R.string.status_emoji)
-                        status.setTextColor(getColor(R.color.warn))
-                    }
-                    entry.status == "failed" -> {
-                        status.text = getString(R.string.status_failed)
-                        status.setTextColor(getColor(R.color.bad))
-                    }
-                    else -> {
-                        status.text = getString(R.string.status_error)
-                        status.setTextColor(getColor(R.color.bad))
-                    }
-                }
+                val label = statusLabel(entry.status)
+                status.text = label.first
+                status.setTextColor(getColor(label.second))
             }
         }
     }
