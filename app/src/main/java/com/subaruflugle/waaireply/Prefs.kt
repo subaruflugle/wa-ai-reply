@@ -20,7 +20,7 @@ object Prefs {
     )
 
     val MODELS = listOf(
-        "@cf/mistralai/mistral-small-3.1-24b-instruct" to "Mistral Small 3.1، الأسرع",
+        "@cf/mistralai/mistral-small-3.1-24b-instruct" to "Mistral Small 3.1 - الأسرع",
         "@cf/zai-org/glm-4.7-flash" to "GLM 4.7 Flash",
         "@cf/google/gemma-4-26b-a4b-it" to "Gemma 4",
         "@cf/meta/llama-3.3-70b-instruct-fp8-fast" to "Llama 3.3 70B",

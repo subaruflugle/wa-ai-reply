@@ -17,19 +17,19 @@
     <string name="log_count">كل الردود المحفوظة: %1$d</string>
     <string name="log_empty">مفيش ردود لسه.</string>
     <string name="status_sent">اتبعت</string>
-    <string name="status_emoji">اتبعت (إيموجي بدل الرد)</string>
+    <string name="status_emoji">اتبعت، إيموجي بدل الرد</string>
     <string name="status_failed">الإرسال فشل</string>
     <string name="status_error">مشكلة</string>
 
     <string name="personality_label">الشخصية</string>
     <string name="groups_label">رد على رسايل الجروبات كمان</string>
-    <string name="groups_hint">شغال افتراضيًا. الجروبات المكتومة مش بتطلع إشعار أصلًا، فمفيش رد فيها.</string>
+    <string name="groups_hint">شغال افتراضيًا. الجروبات المكتومة مش بتطلع إشعار، فمفيش رد فيها.</string>
     <string name="instructions_label">تعليمات للرد</string>
     <string name="instructions_hint">مثال: رد بالمصري، جملة واحدة، من غير إيموجي.</string>
     <string name="model_label">الموديل</string>
     <string name="endpoint_label">عنوان الخدمة</string>
     <string name="max_label">أقصى عدد ردود في الساعة</string>
-    <string name="cooldown_label">الفاصل بين كل رد والتاني في نفس الشات (ثواني)</string>
+    <string name="cooldown_label">الفاصل بين كل رد والتاني في نفس الشات، بالثواني</string>
     <string name="queue_note">لو حد بعت كذا رسالة ورا بعض، كل رسالة ليها رد لوحدها بالترتيب. ملاحظة: واتساب بيجمع الرسايل اللي ورا بعض في إشعار واحد، وساعتها الرد بيبقى واحد.</string>
     <string name="save">حفظ</string>
     <string name="saved">اتحفظ</string>
@@ -62,7 +62,7 @@
     <string name="st_connected">اتصلت بنظام الإشعارات</string>
     <string name="st_no_setup">وصل إشعار قبل ما تخلص الإعداد</string>
     <string name="st_off">وصل إشعار والرد التلقائي مقفول</string>
-    <string name="st_group_summary">إشعار ملخص جروب (مش رسالة)</string>
+    <string name="st_group_summary">إشعار ملخص جروب، مش رسالة</string>
     <string name="st_no_text">إشعار من غير نص مفهوم</string>
     <string name="st_self">رسالة منك إنت</string>
     <string name="st_group_off">رسالة جروب والرد على الجروبات مقفول</string>
