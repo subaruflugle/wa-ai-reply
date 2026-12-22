@@ -2,7 +2,6 @@ package com.subaruflugle.waaireply
 
 import android.app.Notification
 import android.app.RemoteInput
-import android.content.ClipData
 import android.content.Intent
 import android.os.Bundle
 import android.service.notification.NotificationListenerService
@@ -256,8 +255,9 @@ class WaReplyListener : NotificationListenerService() {
             if (input.allowFreeFormInput) results.putCharSequence(input.resultKey, text)
         }
         if (results.isEmpty) return false
+        // addResultsToIntent stores the RemoteInput payload in ClipData. Do not replace it:
+        // WhatsApp needs that payload on its PendingIntent to receive the actual reply text.
         RemoteInput.addResultsToIntent(inputs, intent, results)
-        intent.clipData = ClipData.newPlainText("reply", text)
         return try {
             action.actionIntent.send(this, 0, intent)
             true
