@@ -17,6 +17,9 @@ import kotlinx.coroutines.launch
 /**
  * Reads WhatsApp notifications only, asks the AI for a reply and sends it back
  * through the notification's own reply action. No WhatsApp API is used anywhere.
+ *
+ * Every WhatsApp notification leaves a row in the log, including the ones that were
+ * skipped and why, so a silent app can be diagnosed from the log screen.
  */
 class WaReplyListener : NotificationListenerService() {
 
@@ -32,58 +35,102 @@ class WaReplyListener : NotificationListenerService() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
+    override fun onListenerConnected() {
+        connected = true
+        Prefs.markListener(this, true)
+        ReplyLog(this).use { it.add("", "", "", "", STATUS_CONNECTED) }
+    }
+
+    override fun onListenerDisconnected() {
+        connected = false
+        Prefs.markListener(this, false)
+    }
+
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         try {
-            handle(sbn ?: return)
+            val posted = sbn ?: return
+            Prefs.countNotification(this, whatsapp = posted.packageName in PACKAGES)
+            Prefs.markEvent(this)
+            handle(posted)
         } catch (t: Throwable) {
             Log.w(TAG, "notification handling failed", t)
+            ReplyLog(this).use { it.add("", "", "", "", STATUS_ERROR + " " + (t.message ?: "")) }
         }
     }
 
     private fun handle(sbn: StatusBarNotification) {
         if (sbn.packageName !in PACKAGES) return
-        if (!Prefs.running(this)) return
         val notification = sbn.notification ?: return
-        if (notification.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
+        val log = ReplyLog(this)
 
-        val action = findReplyAction(notification) ?: return
-        val incoming = readMessage(notification) ?: return
-        if (incoming.fromSelf) return
-        if (incoming.isGroup && !Prefs.groups(this)) return
-
+        if (!Prefs.running(this)) {
+            log.use { it.add("", "", "", "", if (Prefs.setupDone(this)) STATUS_OFF else STATUS_NO_SETUP) }
+            return
+        }
+        if (notification.flags and Notification.FLAG_GROUP_SUMMARY != 0) {
+            log.use { it.add("", "", "", "", STATUS_GROUP_SUMMARY) }
+            return
+        }
+        val incoming = readMessage(notification)
+        if (incoming == null) {
+            log.use { it.add("", "", "", "", STATUS_NO_TEXT) }
+            return
+        }
+        if (incoming.fromSelf) {
+            log.use { it.add(incoming.chat, incoming.sender, incoming.text, "", STATUS_SELF) }
+            return
+        }
+        if (incoming.isGroup && !Prefs.groups(this)) {
+            log.use { it.add(incoming.chat, incoming.sender, incoming.text, "", STATUS_GROUP_OFF) }
+            return
+        }
+        val action = findReplyAction(notification)
+        if (action == null) {
+            log.use { it.add(incoming.chat, incoming.sender, incoming.text, "", STATUS_NO_ACTION) }
+            return
+        }
         val chatKey = (notification.shortcutId ?: incoming.chat) + "|" + sbn.packageName
         val messageKey = chatKey + "|" + incoming.text.hashCode() + "|" + sbn.postTime
-        if (Prefs.seen(this, messageKey)) return
-        if (Prefs.repliesLastHour(this) >= Prefs.maxPerHour(this)) return
+        if (Prefs.seen(this, messageKey)) {
+            log.use { it.add(incoming.chat, incoming.sender, incoming.text, "", STATUS_DUPLICATE) }
+            return
+        }
+        if (Prefs.repliesLastHour(this) >= Prefs.maxPerHour(this)) {
+            log.use { it.add(incoming.chat, incoming.sender, incoming.text, "", STATUS_LIMIT) }
+            return
+        }
 
         Prefs.markSeen(this, messageKey)
+        log.close()
 
         val sender = incoming.sender
         val chat = incoming.chat
         val text = incoming.text
         val hasText = incoming.hasText
         val isGroup = incoming.isGroup
-
         val gap = Prefs.gapSeconds(this) * 1000L
+
         ReplyQueues.submit(scope, chatKey, gap) {
             val outcome = AiClient.reply(this@WaReplyListener, chatKey, sender, text, isGroup, hasText)
-            val log = ReplyLog(this@WaReplyListener)
+            val rowLog = ReplyLog(this@WaReplyListener)
             try {
                 when (outcome) {
                     is AiClient.Outcome.Ok -> {
                         val sent = sendReply(action, outcome.reply)
-                        log.add(chat, sender, text, outcome.reply, if (sent) "sent" else "failed")
+                        rowLog.add(chat, sender, text, outcome.reply, if (sent) STATUS_SENT else STATUS_SEND_FAILED)
                         if (sent) Prefs.markReply(this@WaReplyListener)
                     }
                     is AiClient.Outcome.Fail -> {
-                        // Never leave a message unanswered: fall back to a short emoji line.
                         val sent = sendReply(action, FALLBACK)
-                        log.add(chat, sender, text, FALLBACK, if (sent) "fallback" else "error: " + outcome.reason)
+                        rowLog.add(
+                            chat, sender, text, FALLBACK,
+                            if (sent) STATUS_FALLBACK else STATUS_ERROR + " " + outcome.reason
+                        )
                         if (sent) Prefs.markReply(this@WaReplyListener)
                     }
                 }
             } finally {
-                log.close()
+                rowLog.close()
             }
         }
     }
@@ -121,7 +168,6 @@ class WaReplyListener : NotificationListenerService() {
             }
         }
 
-        // Group notifications arrive as "Sender: text"; split the sender out.
         if (isGroup) {
             val idx = text.indexOf(": ")
             if (idx in 1..40 && !text.substring(0, idx).contains("\n")) {
@@ -173,6 +219,26 @@ class WaReplyListener : NotificationListenerService() {
     companion object {
         private const val TAG = "WaReply"
         private const val FALLBACK = "👍"
+
+        @Volatile
+        var connected = false
+            private set
+
         val PACKAGES = setOf("com.whatsapp", "com.whatsapp.w4b")
+
+        const val STATUS_CONNECTED = "diag_connected"
+        const val STATUS_NO_SETUP = "skip_no_setup"
+        const val STATUS_OFF = "skip_off"
+        const val STATUS_GROUP_SUMMARY = "skip_group_summary"
+        const val STATUS_NO_TEXT = "skip_no_text"
+        const val STATUS_SELF = "skip_self"
+        const val STATUS_GROUP_OFF = "skip_group_off"
+        const val STATUS_NO_ACTION = "skip_no_action"
+        const val STATUS_DUPLICATE = "skip_duplicate"
+        const val STATUS_LIMIT = "skip_limit"
+        const val STATUS_SENT = "sent"
+        const val STATUS_FALLBACK = "fallback"
+        const val STATUS_SEND_FAILED = "send_failed"
+        const val STATUS_ERROR = "error"
     }
 }

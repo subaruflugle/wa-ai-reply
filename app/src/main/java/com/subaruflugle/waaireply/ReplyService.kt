@@ -22,6 +22,7 @@ class ReplyService : Service() {
         super.onCreate()
         createChannel()
         startForeground(NOTIFICATION_ID, buildNotification())
+        Prefs.markService(this, true)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -30,6 +31,11 @@ class ReplyService : Service() {
             return START_NOT_STICKY
         }
         return START_STICKY
+    }
+
+    override fun onDestroy() {
+        Prefs.markService(this, false)
+        super.onDestroy()
     }
 
     override fun onBind(intent: Intent?): IBinder? = null

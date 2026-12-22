@@ -128,4 +128,25 @@ object Prefs {
         o.put("reply:" + now, now)
         save(c, o)
     }
+
+    // ---- diagnostics ----
+
+    fun markListener(c: Context, v: Boolean) = sp(c).edit().putBoolean("listenerConnected", v).apply()
+    fun listenerWasConnected(c: Context): Boolean = sp(c).getBoolean("listenerConnected", false)
+
+    fun markService(c: Context, v: Boolean) = sp(c).edit().putBoolean("serviceRunning", v).apply()
+    fun serviceRunning(c: Context): Boolean = sp(c).getBoolean("serviceRunning", false)
+
+    fun markEvent(c: Context) = sp(c).edit().putLong("lastEvent", System.currentTimeMillis()).apply()
+    fun lastEvent(c: Context): Long = sp(c).getLong("lastEvent", 0L)
+
+    fun countNotification(c: Context, whatsapp: Boolean) {
+        val e = sp(c).edit()
+        e.putInt("seenTotal", sp(c).getInt("seenTotal", 0) + 1)
+        if (whatsapp) e.putInt("seenWhatsapp", sp(c).getInt("seenWhatsapp", 0) + 1)
+        e.apply()
+    }
+
+    fun seenTotal(c: Context): Int = sp(c).getInt("seenTotal", 0)
+    fun seenWhatsapp(c: Context): Int = sp(c).getInt("seenWhatsapp", 0)
 }
