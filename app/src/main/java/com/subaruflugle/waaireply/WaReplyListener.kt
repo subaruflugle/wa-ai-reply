@@ -23,6 +23,16 @@ import kotlinx.coroutines.launch
  */
 class WaReplyListener : NotificationListenerService() {
 
+    private data class Target(
+        val key: String,
+        val tag: String?,
+        val id: Int,
+        val packageName: String,
+        val shortcut: String?,
+        val chat: String,
+        val captured: Notification.Action
+    )
+
     private data class Incoming(
         val sender: String,
         val chat: String,
@@ -103,6 +113,16 @@ class WaReplyListener : NotificationListenerService() {
         Prefs.markSeen(this, messageKey)
         log.close()
 
+        val target = Target(
+            key = sbn.key,
+            tag = sbn.tag,
+            id = sbn.id,
+            packageName = sbn.packageName,
+            shortcut = notification.shortcutId,
+            chat = incoming.chat,
+            captured = action
+        )
+
         val sender = incoming.sender
         val chat = incoming.chat
         val text = incoming.text
@@ -116,17 +136,17 @@ class WaReplyListener : NotificationListenerService() {
             try {
                 when (outcome) {
                     is AiClient.Outcome.Ok -> {
-                        val sent = sendReply(action, outcome.reply)
-                        rowLog.add(chat, sender, text, outcome.reply, if (sent) STATUS_SENT else STATUS_SEND_FAILED)
-                        if (sent) Prefs.markReply(this@WaReplyListener)
+                        val result = deliver(target, outcome.reply)
+                        rowLog.add(chat, sender, text, outcome.reply, result)
+                        if (result == STATUS_SENT) Prefs.markReply(this@WaReplyListener)
                     }
                     is AiClient.Outcome.Fail -> {
-                        val sent = sendReply(action, FALLBACK)
+                        val result = deliver(target, FALLBACK)
                         rowLog.add(
                             chat, sender, text, FALLBACK,
-                            if (sent) STATUS_FALLBACK else STATUS_ERROR + " " + outcome.reason
+                            if (result == STATUS_SENT) STATUS_FALLBACK else result + " " + outcome.reason
                         )
-                        if (sent) Prefs.markReply(this@WaReplyListener)
+                        if (result == STATUS_SENT) Prefs.markReply(this@WaReplyListener)
                     }
                 }
             } finally {
@@ -189,6 +209,36 @@ class WaReplyListener : NotificationListenerService() {
         )
     }
 
+    /**
+     * Finds the notification that is live right now for this exact key (falling back to
+     * tag + id) and returns its own reply action. Returns null when that notification is
+     * gone, so a reply is never sent through a PendingIntent from another chat.
+     */
+    private fun liveReplyAction(target: Target): Notification.Action? {
+        val live = try {
+            activeNotifications
+        } catch (t: Throwable) {
+            null
+        } ?: return null
+        val same = live.firstOrNull { it.key == target.key }
+            ?: live.firstOrNull { it.tag == target.tag && it.id == target.id && it.packageName == target.packageName }
+            ?: return null
+        val notification = same.notification ?: return null
+        val shortcut = notification.shortcutId
+        if (target.shortcut != null && shortcut != null && shortcut != target.shortcut) return null
+        return findReplyAction(notification)
+    }
+
+    /** Returns the status to store for this reply. */
+    private fun deliver(target: Target, text: String): String {
+        val live = liveReplyAction(target)
+        if (live == null) {
+            // The notification changed or vanished during the AI call. Do not guess a chat.
+            return STATUS_STALE
+        }
+        return if (sendReply(live, text)) STATUS_SENT else STATUS_SEND_FAILED
+    }
+
     private fun findReplyAction(notification: Notification): Notification.Action? {
         val actions = notification.actions ?: return null
         for (action in actions) {
@@ -239,6 +289,7 @@ class WaReplyListener : NotificationListenerService() {
         const val STATUS_SENT = "sent"
         const val STATUS_FALLBACK = "fallback"
         const val STATUS_SEND_FAILED = "send_failed"
+        const val STATUS_STALE = "skip_stale"
         const val STATUS_ERROR = "error"
     }
 }

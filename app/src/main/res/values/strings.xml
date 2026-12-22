@@ -69,5 +69,6 @@
     <string name="st_no_action">الإشعار مفيهوش زرار رد</string>
     <string name="st_duplicate">نفس الإشعار اتشاف قبل كده</string>
     <string name="st_limit">وصلت الحد الأقصى للردود في الساعة</string>
+    <string name="st_stale">الإشعار اتغير أو اختفى قبل الإرسال، والرد ما اتبعتش لحد تاني</string>
     <string name="st_send_failed">الرد اتكوّن بس الإرسال فشل</string>
 </resources>

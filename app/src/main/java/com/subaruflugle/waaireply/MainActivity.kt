@@ -168,6 +168,7 @@ class MainActivity : AppCompatActivity() {
         status == WaReplyListener.STATUS_SENT -> getString(R.string.status_sent) to R.color.ok
         status == WaReplyListener.STATUS_FALLBACK -> getString(R.string.status_emoji) to R.color.warn
         status == WaReplyListener.STATUS_SEND_FAILED -> getString(R.string.st_send_failed) to R.color.bad
+        status == WaReplyListener.STATUS_STALE -> getString(R.string.st_stale) to R.color.warn
         status.startsWith(WaReplyListener.STATUS_ERROR) ->
             getString(R.string.status_error) + " " + status.removePrefix(WaReplyListener.STATUS_ERROR) to R.color.bad
         status == WaReplyListener.STATUS_CONNECTED -> getString(R.string.st_connected) to R.color.text_dim
