@@ -295,30 +295,51 @@ class WaReplyListener : NotificationListenerService() {
         return false
     }
 
-    private fun detailOf(target: Target, liveAtSend: Boolean, sincePostMs: Long, confirmed: Boolean): String {
+    private fun detailOf(
+        target: Target,
+        liveAtSend: Boolean,
+        sincePostMs: Long,
+        confirmed: Boolean,
+        fresh: Boolean,
+        retried: Boolean = false
+    ): String {
         val ms = if (sincePostMs < 0) "?" else sincePostMs.toString()
         return "بعد " + ms + "ms من الإشعار، الإشعار موجود=" + (if (liveAtSend) "أيوه" else "لأ") +
             "، tag=" + (target.tag ?: "-") + "، id=" + target.id +
             "، shortcut=" + (target.shortcut ?: "-") +
+            "، الأكشن=" + (if (fresh) "جديد من الإشعار الحالي" else "محفوظ") +
+            (if (retried) "، اتعادت المحاولة" else "") +
             "، الرد ظهر في الإشعار=" + (if (confirmed) "أيوه" else "لأ")
     }
 
     /** Returns the status to store for this reply, plus what happened on the way. */
     private fun deliver(target: Target, text: String): Delivery {
-        val live = liveReplyAction(target)
+        var live = liveReplyAction(target)
         if (live == null) {
-            return Delivery(STATUS_STALE, detailOf(target, false, -1, false))
+            return Delivery(STATUS_STALE, detailOf(target, false, -1, false, true))
         }
-        val started = System.currentTimeMillis()
-        val accepted = sendReply(live, text)
-        val sincePost = if (target.postedAt > 0) started - target.postedAt else -1
-        if (!accepted) {
-            return Delivery(STATUS_SEND_FAILED, detailOf(target, true, sincePost, false))
+        var started = System.currentTimeMillis()
+        var sincePost = if (target.postedAt > 0) started - target.postedAt else -1
+        var accepted = sendReply(live, text)
+        if (accepted && confirmed(target, text)) {
+            return Delivery(STATUS_SENT, detailOf(target, true, sincePost, true, true))
         }
-        val confirmedNow = confirmed(target, text)
+
+        // Nothing showed up: the PendingIntent we just used may have been replaced by an
+        // update in the meantime. Fetch the notification's action again and retry once.
+        live = liveReplyAction(target)
+        if (live != null) {
+            started = System.currentTimeMillis()
+            sincePost = if (target.postedAt > 0) started - target.postedAt else -1
+            accepted = sendReply(live, text)
+            if (accepted && confirmed(target, text)) {
+                return Delivery(STATUS_SENT, detailOf(target, true, sincePost, true, true, retried = true))
+            }
+        }
+
         return Delivery(
-            if (confirmedNow) STATUS_SENT else STATUS_ATTEMPTED,
-            detailOf(target, true, sincePost, confirmedNow)
+            if (accepted) STATUS_ATTEMPTED else STATUS_SEND_FAILED,
+            detailOf(target, live != null, sincePost, false, true, retried = true)
         )
     }
 
@@ -359,7 +380,7 @@ class WaReplyListener : NotificationListenerService() {
         val accepted = sendReply(action, probeText)
         val sincePost = if (sbn.postTime > 0) started - sbn.postTime else -1
         val confirmedNow = accepted && confirmed(target, probeText)
-        val detail = detailOf(target, true, sincePost, confirmedNow)
+        val detail = detailOf(target, true, sincePost, confirmedNow, true)
         val rowLog = ReplyLog(this)
         try {
             rowLog.add(
