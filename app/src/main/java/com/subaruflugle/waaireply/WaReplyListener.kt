@@ -209,6 +209,16 @@ class WaReplyListener : NotificationListenerService() {
         )
     }
 
+    private fun findReplyAction(notification: Notification): Notification.Action? {
+        val actions = notification.actions ?: return null
+        for (action in actions) {
+            if (action == null) continue
+            val inputs = action.remoteInputs ?: continue
+            if (inputs.any { it != null && it.allowFreeFormInput }) return action
+        }
+        return null
+    }
+
     /**
      * Finds the notification that is live right now for this exact key (falling back to
      * tag + id) and returns its own reply action. Returns null when that notification is
