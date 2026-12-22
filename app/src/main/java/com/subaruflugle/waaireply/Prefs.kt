@@ -69,8 +69,9 @@ object Prefs {
     fun maxPerHour(c: Context): Int = sp(c).getInt("maxPerHour", 30)
     fun setMaxPerHour(c: Context, v: Int) = sp(c).edit().putInt("maxPerHour", v).apply()
 
-    fun cooldownMinutes(c: Context): Int = sp(c).getInt("cooldown", 1)
-    fun setCooldownMinutes(c: Context, v: Int) = sp(c).edit().putInt("cooldown", v).apply()
+    /** Pause between two replies in the same chat, in seconds. */
+    fun gapSeconds(c: Context): Int = sp(c).getInt("gapSeconds", 2)
+    fun setGapSeconds(c: Context, v: Int) = sp(c).edit().putInt("gapSeconds", v).apply()
 
     fun uid(c: Context): String {
         val existing = sp(c).getString("uid", null)
@@ -106,17 +107,6 @@ object Prefs {
     fun markSeen(c: Context, key: String) {
         val o = stamps(c)
         o.put(key, System.currentTimeMillis())
-        save(c, o)
-    }
-
-    fun chatCoolingDown(c: Context, chatKey: String): Boolean {
-        val at = stamps(c).optLong("chat:" + chatKey, 0)
-        return at > 0 && System.currentTimeMillis() - at < cooldownMinutes(c) * 60_000L
-    }
-
-    fun markChat(c: Context, chatKey: String) {
-        val o = stamps(c)
-        o.put("chat:" + chatKey, System.currentTimeMillis())
         save(c, o)
     }
 

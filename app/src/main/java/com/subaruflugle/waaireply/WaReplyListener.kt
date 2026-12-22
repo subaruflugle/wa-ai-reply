@@ -52,13 +52,11 @@ class WaReplyListener : NotificationListenerService() {
         if (incoming.isGroup && !Prefs.groups(this)) return
 
         val chatKey = (notification.shortcutId ?: incoming.chat) + "|" + sbn.packageName
-        val messageKey = chatKey + "|" + incoming.text.hashCode() + "|" + (incoming.time / 60000L)
+        val messageKey = chatKey + "|" + incoming.text.hashCode() + "|" + sbn.postTime
         if (Prefs.seen(this, messageKey)) return
-        if (Prefs.chatCoolingDown(this, chatKey)) return
         if (Prefs.repliesLastHour(this) >= Prefs.maxPerHour(this)) return
 
         Prefs.markSeen(this, messageKey)
-        Prefs.markChat(this, chatKey)
 
         val sender = incoming.sender
         val chat = incoming.chat
@@ -66,7 +64,8 @@ class WaReplyListener : NotificationListenerService() {
         val hasText = incoming.hasText
         val isGroup = incoming.isGroup
 
-        scope.launch {
+        val gap = Prefs.gapSeconds(this) * 1000L
+        ReplyQueues.submit(scope, chatKey, gap) {
             val outcome = AiClient.reply(this@WaReplyListener, chatKey, sender, text, isGroup, hasText)
             val log = ReplyLog(this@WaReplyListener)
             try {

@@ -28,7 +28,8 @@
     <string name="model_label">Model</string>
     <string name="endpoint_label">Service URL</string>
     <string name="max_label">Max replies per hour</string>
-    <string name="cooldown_label">Minutes between replies in the same chat</string>
+    <string name="cooldown_label">Seconds between replies in the same chat</string>
+    <string name="queue_note">Several messages in a row each get their own reply, in order. Note: WhatsApp collapses messages that arrive together into one notification, and then only one reply can be produced.</string>
     <string name="save">Save</string>
     <string name="saved">Saved</string>
     <string name="setup_title">Set it up</string>
