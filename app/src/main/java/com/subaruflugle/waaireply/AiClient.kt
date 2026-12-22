@@ -46,6 +46,11 @@ object AiClient {
         hasText: Boolean
     ): Outcome = withContext(Dispatchers.IO) {
         val base = Prefs.endpoint(context).trimEnd('/')
+        val link = if (hasText && LinkFinder.asksForSite(message)) {
+            LinkFinder.lookup(context, message)
+        } else {
+            null
+        }
         val prompt = buildString {
             append("إنت بترد على واتساب بدل صاحب الرقم، بالنيابة عنه، ومحادثة زي أي شات مع AI.\n")
             if (isGroup) append("الرسالة في جروب اسمه ") else append("الرسالة من ")
@@ -64,6 +69,11 @@ object AiClient {
             append("الشخصية المطلوبة: ")
             append(Prefs.personality(context).prompt)
             append('\n')
+            if (link != null) {
+                append("الرسالة بتسأل عن موقع. اللينك الصح هو: ")
+                append(link)
+                append(" — لازم تحطه في الرد زي ما هو، من غير ما تغيّره.\n")
+            }
             val extra = Prefs.instructions(context).trim()
             if (extra.isNotEmpty()) {
                 append("تعليمات صاحب الرقم: ")
@@ -125,7 +135,10 @@ object AiClient {
             if (answer.isEmpty()) {
                 Outcome.Fail("empty answer")
             } else {
-                val clean = clean(answer)
+                var clean = clean(answer)
+                if (link != null && !clean.contains("http")) {
+                    clean = clean.trimEnd() + "\n" + link
+                }
                 remember(chatKey, "user", message.ifBlank { "[media]" })
                 remember(chatKey, "assistant", clean)
                 Outcome.Ok(clean)
