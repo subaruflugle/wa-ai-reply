@@ -113,9 +113,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun refresh() {
-        val rows = log.recent(200)
+        val rows = log.all()
         adapter.submit(rows)
         findViewById<View>(R.id.logEmpty).visibility = if (rows.isEmpty()) View.VISIBLE else View.GONE
+        findViewById<TextView>(R.id.logCount).text =
+            getString(R.string.log_count, rows.size)
     }
 
     private inner class ReplyAdapter : RecyclerView.Adapter<ReplyAdapter.Holder>() {
@@ -140,6 +142,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         inner class Holder(view: View) : RecyclerView.ViewHolder(view) {
+            private val chat: TextView = view.findViewById(R.id.chat)
             private val sender: TextView = view.findViewById(R.id.sender)
             private val time: TextView = view.findViewById(R.id.time)
             private val incoming: TextView = view.findViewById(R.id.incoming)
@@ -147,6 +150,7 @@ class MainActivity : AppCompatActivity() {
             private val status: TextView = view.findViewById(R.id.status)
 
             fun bind(entry: ReplyLog.Entry) {
+                chat.text = entry.chat.ifBlank { entry.sender }
                 sender.text = entry.sender
                 time.text = timeFormat.format(Date(entry.ts))
                 incoming.text = if (entry.incoming.isBlank()) "—" else entry.incoming

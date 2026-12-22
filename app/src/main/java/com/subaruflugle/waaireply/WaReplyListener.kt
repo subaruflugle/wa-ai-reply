@@ -61,6 +61,7 @@ class WaReplyListener : NotificationListenerService() {
         Prefs.markChat(this, chatKey)
 
         val sender = incoming.sender
+        val chat = incoming.chat
         val text = incoming.text
         val hasText = incoming.hasText
         val isGroup = incoming.isGroup
@@ -72,13 +73,13 @@ class WaReplyListener : NotificationListenerService() {
                 when (outcome) {
                     is AiClient.Outcome.Ok -> {
                         val sent = sendReply(action, outcome.reply)
-                        log.add(sender, text, outcome.reply, if (sent) "sent" else "failed")
+                        log.add(chat, sender, text, outcome.reply, if (sent) "sent" else "failed")
                         if (sent) Prefs.markReply(this@WaReplyListener)
                     }
                     is AiClient.Outcome.Fail -> {
                         // Never leave a message unanswered: fall back to a short emoji line.
                         val sent = sendReply(action, FALLBACK)
-                        log.add(sender, text, FALLBACK, if (sent) "fallback" else "error: " + outcome.reason)
+                        log.add(chat, sender, text, FALLBACK, if (sent) "fallback" else "error: " + outcome.reason)
                         if (sent) Prefs.markReply(this@WaReplyListener)
                     }
                 }

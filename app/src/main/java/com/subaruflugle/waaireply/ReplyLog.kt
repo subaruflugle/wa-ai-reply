@@ -5,12 +5,14 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 
+/** Every reply ever sent, one row each, in the order they happened. */
 class ReplyLog(context: Context) :
-    SQLiteOpenHelper(context.applicationContext, "replies.db", null, 1) {
+    SQLiteOpenHelper(context.applicationContext, "replies.db", null, 2) {
 
     data class Entry(
         val id: Long,
         val ts: Long,
+        val chat: String,
         val sender: String,
         val incoming: String,
         val reply: String,
@@ -22,6 +24,7 @@ class ReplyLog(context: Context) :
             "CREATE TABLE replies (" +
                 "id INTEGER PRIMARY KEY AUTOINCREMENT," +
                 "ts INTEGER NOT NULL," +
+                "chat TEXT NOT NULL DEFAULT ''," +
                 "sender TEXT NOT NULL," +
                 "incoming TEXT NOT NULL," +
                 "reply TEXT NOT NULL," +
@@ -30,13 +33,15 @@ class ReplyLog(context: Context) :
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        db.execSQL("DROP TABLE IF EXISTS replies")
-        onCreate(db)
+        if (oldVersion < 2) {
+            db.execSQL("ALTER TABLE replies ADD COLUMN chat TEXT NOT NULL DEFAULT ''")
+        }
     }
 
-    fun add(sender: String, incoming: String, reply: String, status: String) {
+    fun add(chat: String, sender: String, incoming: String, reply: String, status: String) {
         val values = ContentValues().apply {
             put("ts", System.currentTimeMillis())
+            put("chat", chat)
             put("sender", sender)
             put("incoming", incoming)
             put("reply", reply)
@@ -45,15 +50,17 @@ class ReplyLog(context: Context) :
         writableDatabase.insert("replies", null, values)
     }
 
-    fun recent(limit: Int): List<Entry> {
+    /** Every stored reply, newest first. */
+    fun all(): List<Entry> {
         val out = ArrayList<Entry>()
-        readableDatabase.query("replies", null, null, null, null, null, "id DESC", limit.toString())
+        readableDatabase.query("replies", null, null, null, null, null, "id DESC")
             .use { c ->
                 while (c.moveToNext()) {
                     out.add(
                         Entry(
                             id = c.getLong(c.getColumnIndexOrThrow("id")),
                             ts = c.getLong(c.getColumnIndexOrThrow("ts")),
+                            chat = c.getString(c.getColumnIndexOrThrow("chat")),
                             sender = c.getString(c.getColumnIndexOrThrow("sender")),
                             incoming = c.getString(c.getColumnIndexOrThrow("incoming")),
                             reply = c.getString(c.getColumnIndexOrThrow("reply")),
@@ -63,6 +70,12 @@ class ReplyLog(context: Context) :
                 }
             }
         return out
+    }
+
+    fun count(): Int {
+        readableDatabase.rawQuery("SELECT COUNT(*) FROM replies", null).use { c ->
+            return if (c.moveToFirst()) c.getInt(0) else 0
+        }
     }
 
     fun clear() {

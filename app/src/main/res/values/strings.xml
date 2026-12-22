@@ -13,7 +13,8 @@
     <string name="enabled_off">مقفول — التطبيق مش هيرد على حاجة.</string>
     <string name="settings">الإعدادات</string>
     <string name="clear_log">امسح السجل</string>
-    <string name="log_title">آخر الردود</string>
+    <string name="log_title">الردود الأخيرة</string>
+    <string name="log_count">كل الردود المحفوظة: %1$d</string>
     <string name="log_empty">مفيش ردود لسه.</string>
     <string name="status_sent">اتبعت</string>
     <string name="status_failed">الإرسال فشل</string>
