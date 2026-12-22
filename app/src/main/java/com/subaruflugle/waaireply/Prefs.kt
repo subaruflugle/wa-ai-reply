@@ -52,12 +52,14 @@ object Prefs {
     fun instructions(c: Context): String = sp(c).getString("instructions", "") ?: ""
     fun setInstructions(c: Context, v: String) = sp(c).edit().putString("instructions", v).apply()
 
-    fun endpoint(c: Context): String {
-        val v = sp(c).getString("endpoint", DEFAULT_ENDPOINT) ?: DEFAULT_ENDPOINT
-        return if (v.isBlank()) DEFAULT_ENDPOINT else v
-    }
+    fun assistantName(c: Context): String =
+        sp(c).getString("assistantName", "متغير AI")?.trim()?.take(40).orEmpty().ifBlank { "متغير AI" }
 
-    fun setEndpoint(c: Context, v: String) = sp(c).edit().putString("endpoint", v).apply()
+    fun setAssistantName(c: Context, v: String) =
+        sp(c).edit().putString("assistantName", v.trim().replace(Regex("[\\r\\n]+"), " ").take(40)).apply()
+
+    @Suppress("UNUSED_PARAMETER")
+    fun endpoint(c: Context): String = DEFAULT_ENDPOINT
 
     fun model(c: Context): String {
         val v = sp(c).getString("model", DEFAULT_MODEL) ?: DEFAULT_MODEL

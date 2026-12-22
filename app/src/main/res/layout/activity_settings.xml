@@ -78,6 +78,28 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
+            android:text="@string/assistant_name_label"
+            android:textColor="@color/text"
+            android:textSize="15sp" />
+
+        <EditText
+            android:id="@+id/assistantName"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:background="@color/surface"
+            android:hint="@string/assistant_name_hint"
+            android:inputType="textCapSentences"
+            android:maxLength="40"
+            android:padding="10dp"
+            android:textColor="@color/text"
+            android:textColorHint="@color/text_dim"
+            android:textSize="14sp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
             android:text="@string/instructions_label"
             android:textColor="@color/text"
             android:textSize="15sp" />
@@ -131,27 +153,6 @@
             android:text="@string/queue_note"
             android:textColor="@color/text_dim"
             android:textSize="11sp" />
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:text="@string/endpoint_label"
-            android:textColor="@color/text"
-            android:textSize="15sp" />
-
-        <EditText
-            android:id="@+id/endpoint"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:background="@color/surface"
-            android:gravity="start"
-            android:inputType="textUri"
-            android:textDirection="ltr"
-            android:padding="10dp"
-            android:textColor="@color/text"
-            android:textSize="14sp" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/save"

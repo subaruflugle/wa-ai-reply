@@ -1,7 +1,9 @@
 package com.subaruflugle.waaireply
 
+import android.app.ProgressDialog
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
@@ -10,6 +12,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.SwitchCompat
 import androidx.core.app.NotificationManagerCompat
@@ -33,6 +36,18 @@ class MainActivity : AppCompatActivity() {
     private val ROUNDTRIP_FAIL = "selftest_fail"
     private val clockFormat = SimpleDateFormat("dd/MM HH:mm:ss", Locale.getDefault())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var updateCheckRunning = false
+    private var lastUpdateCheckAt = 0L
+    private var requiredUpdate: AppUpdater.RequiredUpdate? = null
+    private var updateCheckDialog: AlertDialog? = null
+    private var updatePrompt: AlertDialog? = null
+    private var updateProgress: ProgressDialog? = null
+    private var updateDownloadRunning = false
+
+    companion object {
+        private const val UNKNOWN_SOURCES_REQUEST = 4101
+        private const val UPDATE_CHECK_INTERVAL_MS = 30 * 60 * 1000L
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -137,12 +152,147 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (requiredUpdate != null) {
+            showRequiredUpdate()
+            return
+        }
+        if (updateCheckRunning) return
+        if (System.currentTimeMillis() - lastUpdateCheckAt >= UPDATE_CHECK_INTERVAL_MS) {
+            checkForRequiredUpdate()
+            return
+        }
+        continueNormalStartup()
+    }
+
+    private fun continueNormalStartup() {
         if (!Prefs.setupDone(this)) {
             startActivity(Intent(this, SetupActivity::class.java))
         } else if (Prefs.running(this)) {
             ReplyService.start(this)
         }
         render()
+    }
+
+    private fun checkForRequiredUpdate() {
+        if (updateCheckRunning) return
+        updateCheckRunning = true
+        updateCheckDialog = AlertDialog.Builder(this)
+            .setTitle(R.string.update_required_title)
+            .setMessage(R.string.update_checking)
+            .setCancelable(false)
+            .create()
+        updateCheckDialog?.show()
+        scope.launch {
+            val found = try {
+                AppUpdater.findRequiredUpdate(this@MainActivity)
+            } catch (_: Throwable) {
+                null
+            }
+            runOnUiThread {
+                updateCheckRunning = false
+                lastUpdateCheckAt = System.currentTimeMillis()
+                updateCheckDialog?.dismiss()
+                updateCheckDialog = null
+                if (found != null) {
+                    requiredUpdate = found
+                    val canInstall = Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
+                        packageManager.canRequestPackageInstalls()
+                    if (canInstall) downloadAndInstall(found) else showRequiredUpdate()
+                } else {
+                    continueNormalStartup()
+                }
+            }
+        }
+    }
+
+    private fun showRequiredUpdate() {
+        val update = requiredUpdate ?: return
+        if (isFinishing || updateDownloadRunning || updatePrompt?.isShowing == true) return
+        val installPermissionMissing = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            !packageManager.canRequestPackageInstalls()
+        val message = if (installPermissionMissing) {
+            getString(R.string.update_permission_message, update.version)
+        } else {
+            getString(R.string.update_required_message, update.version)
+        }
+        updatePrompt = AlertDialog.Builder(this)
+            .setTitle(R.string.update_required_title)
+            .setMessage(message)
+            .setCancelable(false)
+            .setPositiveButton(if (installPermissionMissing) R.string.update_allow_install else R.string.update_download) { _, _ ->
+                if (installPermissionMissing) {
+                    val intent = Intent(
+                        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:$packageName")
+                    )
+                    startActivityForResult(intent, UNKNOWN_SOURCES_REQUEST)
+                } else {
+                    downloadAndInstall(update)
+                }
+            }
+            .create()
+        updatePrompt?.show()
+        updatePrompt?.setCanceledOnTouchOutside(false)
+    }
+
+    @Deprecated("The installer and unknown-source settings return through this callback on supported Android versions")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == UNKNOWN_SOURCES_REQUEST) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || packageManager.canRequestPackageInstalls()) {
+                requiredUpdate?.let { downloadAndInstall(it) }
+            } else {
+                showRequiredUpdate()
+            }
+        }
+    }
+
+    private fun downloadAndInstall(update: AppUpdater.RequiredUpdate) {
+        if (updateDownloadRunning) return
+        updatePrompt?.dismiss()
+        updateDownloadRunning = true
+        val progress = ProgressDialog(this).apply {
+            setTitle(R.string.update_downloading_title)
+            setMessage(getString(R.string.update_downloading_message))
+            setProgressStyle(ProgressDialog.STYLE_HORIZONTAL)
+            max = 100
+            progress = 0
+            setCancelable(false)
+            show()
+        }
+        updateProgress = progress
+        scope.launch {
+            val result = try {
+                Result.success(AppUpdater.downloadAndVerify(this@MainActivity, update) { value ->
+                    runOnUiThread { progress.progress = value }
+                })
+            } catch (t: Throwable) {
+                Result.failure(t)
+            }
+            runOnUiThread {
+                updateDownloadRunning = false
+                progress.dismiss()
+                updateProgress = null
+                result.onSuccess { apk ->
+                    try {
+                        startActivity(AppUpdater.installerIntent(this@MainActivity, apk))
+                    } catch (t: Throwable) {
+                        showUpdateError(t.message ?: getString(R.string.update_install_error))
+                    }
+                }.onFailure { error ->
+                    showUpdateError(error.message ?: getString(R.string.update_download_error))
+                }
+            }
+        }
+    }
+
+    private fun showUpdateError(message: String) {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.update_error_title)
+            .setMessage(message)
+            .setCancelable(false)
+            .setPositiveButton(R.string.update_retry) { _, _ -> showRequiredUpdate() }
+            .show()
     }
 
     private fun render() {

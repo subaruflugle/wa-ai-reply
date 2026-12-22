@@ -17,15 +17,15 @@ class SettingsActivity : AppCompatActivity() {
 
         val groups = findViewById<SwitchCompat>(R.id.groupsSwitch)
         val instructions = findViewById<EditText>(R.id.instructions)
+        val assistantName = findViewById<EditText>(R.id.assistantName)
         val model = findViewById<Spinner>(R.id.model)
         val personality = findViewById<Spinner>(R.id.personality)
         val cooldown = findViewById<EditText>(R.id.cooldown)
-        val endpoint = findViewById<EditText>(R.id.endpoint)
 
         groups.isChecked = Prefs.groups(this)
         instructions.setText(Prefs.instructions(this))
+        assistantName.setText(Prefs.assistantName(this))
         cooldown.setText(Prefs.gapSeconds(this).toString())
-        endpoint.setText(Prefs.endpoint(this))
 
         personality.adapter = ArrayAdapter(
             this,
@@ -43,9 +43,8 @@ class SettingsActivity : AppCompatActivity() {
         findViewById<MaterialButton>(R.id.save).setOnClickListener {
             Prefs.setGroups(this, groups.isChecked)
             Prefs.setInstructions(this, instructions.text.toString().trim())
+            Prefs.setAssistantName(this, assistantName.text.toString())
             Prefs.setGapSeconds(this, cooldown.text.toString().toIntOrNull()?.coerceIn(0, 60) ?: 2)
-            val url = endpoint.text.toString().trim()
-            Prefs.setEndpoint(this, if (url.isBlank()) Prefs.DEFAULT_ENDPOINT else url)
             val index = model.selectedItemPosition.coerceIn(0, Prefs.MODELS.size - 1)
             Prefs.setModel(this, Prefs.MODELS[index].first)
             val pIndex = personality.selectedItemPosition.coerceIn(0, Prefs.PERSONALITIES.size - 1)
