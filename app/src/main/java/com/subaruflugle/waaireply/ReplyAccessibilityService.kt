@@ -32,8 +32,16 @@ class ReplyAccessibilityService : AccessibilityService() {
 
     override fun onInterrupt() = Unit
 
-    /** Blocking: call from a worker thread. Returns true when the send button was tapped. */
-    fun sendThroughChat(packageName: String, contentIntent: PendingIntent?, text: String): Boolean {
+    /**
+     * Blocking: call from a worker thread. Returns true when the send button was tapped.
+     *
+     * This is the one part that is queued: the answers themselves are prepared in parallel,
+     * but two of them must never drive WhatsApp's screens at the same time.
+     */
+    fun sendThroughChat(packageName: String, contentIntent: PendingIntent?, text: String): Boolean =
+        synchronized(CHAT_LOCK) { sendThroughChatNow(packageName, contentIntent, text) }
+
+    private fun sendThroughChatNow(packageName: String, contentIntent: PendingIntent?, text: String): Boolean {
         if (!openChat(packageName, contentIntent)) return false
 
         val field = waitFor(packageName, FIELD_IDS, 6000) ?: return finish(packageName, false)
@@ -165,6 +173,8 @@ class ReplyAccessibilityService : AccessibilityService() {
             "com.whatsapp:id/send",
             "com.whatsapp.w4b:id/send"
         )
+
+        private val CHAT_LOCK = Any()
 
         @Volatile
         private var instance: ReplyAccessibilityService? = null

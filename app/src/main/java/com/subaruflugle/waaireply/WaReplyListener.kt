@@ -139,37 +139,56 @@ class WaReplyListener : NotificationListenerService() {
         val isGroup = incoming.isGroup
         val gap = Prefs.gapSeconds(this) * 1000L
 
-        ReplyQueues.submit(scope, chatKey, gap) {
-            // A picture the contact sent rides along, so the model can look at it and
-            // send back an edited version when that is what was asked for.
-            val photo = IncomingImage.photo(this@WaReplyListener, notification)
-            val outcome = AiClient.reply(this@WaReplyListener, chatKey, sender, text, isGroup, hasText, photo)
-            val rowLog = ReplyLog(this@WaReplyListener)
-            try {
-                when (outcome) {
-                    is AiClient.Outcome.Ok -> {
-                        val result = deliver(target, outcome.reply)
-                        rowLog.add(chat, sender, text, outcome.reply, result.status, result.detail)
-                        if (result.status == STATUS_SENT || result.status == STATUS_ATTEMPTED) Prefs.markReply(this@WaReplyListener)
-                    }
-                    is AiClient.Outcome.NeedLogin -> {
-                        // Never answer as him without an account: leave the message alone.
-                        rowLog.add(chat, sender, text, "", STATUS_NO_LOGIN)
-                    }
-                    is AiClient.Outcome.Fail -> {
-                        val result = deliver(target, FALLBACK)
-                        rowLog.add(
-                            chat, sender, text, FALLBACK,
-                            if (result.status == STATUS_SENT || result.status == STATUS_ATTEMPTED) STATUS_FALLBACK
-                            else result.status + " " + outcome.reason,
-                            result.detail
-                        )
-                        if (result.status == STATUS_SENT || result.status == STATUS_ATTEMPTED) Prefs.markReply(this@WaReplyListener)
-                    }
+        // The answer is prepared in parallel with every other message; only the WhatsApp
+        // interaction is queued, so a burst of messages all get answered and each chat keeps
+        // its own order.
+        ReplyPipeline.submit(
+            scope = scope,
+            chatKey = chatKey,
+            gapMillis = gap,
+            prepare = {
+                // A picture the contact sent rides along, so the model can look at it and
+                // send back an edited version when that is what was asked for.
+                val photo = IncomingImage.photo(this@WaReplyListener, notification)
+                AiClient.reply(this@WaReplyListener, chatKey, sender, text, isGroup, hasText, photo)
+            },
+            send = { outcome -> deliverOutcome(target, chat, sender, text, outcome) }
+        )
+    }
+
+    /** Sends a prepared answer and writes its row in the log. */
+    private fun deliverOutcome(
+        target: Target,
+        chat: String,
+        sender: String,
+        text: String,
+        outcome: AiClient.Outcome
+    ) {
+        val rowLog = ReplyLog(this)
+        try {
+            when (outcome) {
+                is AiClient.Outcome.Ok -> {
+                    val result = deliver(target, outcome.reply)
+                    rowLog.add(chat, sender, text, outcome.reply, result.status, result.detail)
+                    if (result.status == STATUS_SENT || result.status == STATUS_ATTEMPTED) Prefs.markReply(this@WaReplyListener)
                 }
-            } finally {
-                rowLog.close()
+                is AiClient.Outcome.NeedLogin -> {
+                    // Never answer as him without an account: leave the message alone.
+                    rowLog.add(chat, sender, text, "", STATUS_NO_LOGIN)
+                }
+                is AiClient.Outcome.Fail -> {
+                    val result = deliver(target, FALLBACK)
+                    rowLog.add(
+                        chat, sender, text, FALLBACK,
+                        if (result.status == STATUS_SENT || result.status == STATUS_ATTEMPTED) STATUS_FALLBACK
+                        else result.status + " " + outcome.reason,
+                        result.detail
+                    )
+                    if (result.status == STATUS_SENT || result.status == STATUS_ATTEMPTED) Prefs.markReply(this@WaReplyListener)
+                }
             }
+        } finally {
+            rowLog.close()
         }
     }
 
