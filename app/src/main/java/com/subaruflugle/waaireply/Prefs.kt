@@ -84,6 +84,27 @@ object Prefs {
         return fresh
     }
 
+    // ---- account ----
+
+    /** Session token from the Worker. Empty means nobody is signed in. */
+    fun token(c: Context): String = sp(c).getString("token", "") ?: ""
+
+    fun username(c: Context): String = sp(c).getString("username", "") ?: ""
+
+    fun isAdmin(c: Context): Boolean = sp(c).getBoolean("admin", false)
+
+    fun signedIn(c: Context): Boolean = token(c).isNotBlank()
+
+    fun setAuth(c: Context, token: String, username: String, admin: Boolean) =
+        sp(c).edit()
+            .putString("token", token)
+            .putString("username", username)
+            .putBoolean("admin", admin)
+            .apply()
+
+    fun clearAuth(c: Context) =
+        sp(c).edit().remove("token").remove("username").remove("admin").apply()
+
     private fun stamps(c: Context): JSONObject = try {
         JSONObject(sp(c).getString("stamps", "{}") ?: "{}")
     } catch (t: Throwable) {

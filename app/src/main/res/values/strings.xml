@@ -29,7 +29,7 @@
     <string name="instructions_label">تعليمات للرد</string>
     <string name="instructions_hint">مثال: رد بالمصري، جملة واحدة، من غير إيموجي.</string>
     <string name="model_label">الموديل</string>
-    <string name="unlimited_replies_note">عدد الردود غير محدود من التطبيق. قد تظل هناك حدود يومية من خدمة الذكاء الاصطناعي نفسها.</string>
+    <string name="unlimited_replies_note">كل حساب عنده ١٠٠٠ رسالة في اليوم، وحساب admin بلا حدود. الصور: ٢٠ في اليوم لكل حساب، وبلا حدود للـadmin.</string>
     <string name="cooldown_label">الفاصل بين كل رد والتاني في نفس الشات، بالثواني</string>
     <string name="queue_note">لو حد بعت كذا رسالة ورا بعض، كل رسالة ليها رد لوحدها بالترتيب. ملاحظة: واتساب بيجمع الرسايل اللي ورا بعض في إشعار واحد، وساعتها الرد بيبقى واحد.</string>
     <string name="save">حفظ</string>
@@ -99,4 +99,28 @@
     <string name="st_chat_sent">اتبعت عن طريق الشات</string>
     <string name="st_no_a11y">رد الإشعار ما وصلش، وخدمة الشات مش مفعّلة</string>
     <string name="st_chat_failed">رد الإشعار ما وصلش، ومحاولة الشات فشلت</string>
+
+    <string name="login_title">تسجيل الدخول</string>
+    <string name="login_subtitle">الردود بتحتاج حساب. سجّل دخول أو اعمل حساب جديد. الباسورد بيتحفظ مشفّر على السيرفر، مش في التطبيق.</string>
+    <string name="login_username">اسم المستخدم</string>
+    <string name="login_username_hint">حروف إنجليزية وأرقام، من ٣ لـ٢٠</string>
+    <string name="login_password">كلمة السر</string>
+    <string name="login_password_hint">٦ أحرف على الأقل</string>
+    <string name="login_button">دخول</string>
+    <string name="signup_button">إنشاء حساب جديد</string>
+    <string name="login_working">بنجرّب…</string>
+    <string name="login_ok">تم الدخول: %1$s</string>
+    <string name="login_empty">اكتب اسم المستخدم وكلمة السر.</string>
+    <string name="account_label">الحساب</string>
+    <string name="account_none">مش مسجل دخول، والردود مش هتشتغل غير بعد الدخول.</string>
+    <string name="account_signed">مسجل دخول باسم: %1$s</string>
+    <string name="account_admin">مسجل دخول باسم: %1$s، حساب admin بلا حدود</string>
+    <string name="account_signin">تسجيل الدخول</string>
+    <string name="account_signout">تسجيل الخروج</string>
+    <string name="account_note">كل حساب عنده ١٠٠٠ رسالة و٢٠ صورة في اليوم. حساب admin بلا حدود في الرسايل والصور.</string>
+    <string name="st_no_login">محتاج تسجيل دخول، الردود واقفة</string>
+    <string name="diag_account_none">الحساب: مش مسجل دخول</string>
+    <string name="diag_account">الحساب: %1$s</string>
+    <string name="diag_account_admin">الحساب: %1$s، admin بلا حدود</string>
+    <string name="image_note">لو الرد محتاج صورة، التطبيق بيرسمها ويبعت رابطها في الشات.</string>
 </resources>

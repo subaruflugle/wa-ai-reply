@@ -108,6 +108,10 @@ class MainActivity : AppCompatActivity() {
                         rowLog.add("تجربة", "تجربة", "اختبار الاتصال", outcome.reply, WaReplyListener.STATUS_SENT)
                         getString(R.string.test_ok, outcome.reply)
                     }
+                    is AiClient.Outcome.NeedLogin -> {
+                        rowLog.add("تجربة", "تجربة", "اختبار الاتصال", "", WaReplyListener.STATUS_NO_LOGIN)
+                        getString(R.string.st_no_login)
+                    }
                     is AiClient.Outcome.Fail -> {
                         rowLog.add("تجربة", "تجربة", "اختبار الاتصال", "", WaReplyListener.STATUS_ERROR + " " + outcome.reason)
                         getString(R.string.test_fail, outcome.reason)
@@ -167,6 +171,8 @@ class MainActivity : AppCompatActivity() {
     private fun continueNormalStartup() {
         if (!Prefs.setupDone(this)) {
             startActivity(Intent(this, SetupActivity::class.java))
+        } else if (!Prefs.signedIn(this)) {
+            startActivity(Intent(this, LoginActivity::class.java))
         } else if (Prefs.running(this)) {
             ReplyService.start(this)
         }
@@ -341,6 +347,15 @@ class MainActivity : AppCompatActivity() {
         val last = Prefs.lastEvent(this)
         findViewById<TextView>(R.id.diagLast).text =
             if (last <= 0L) getString(R.string.diag_never) else getString(R.string.diag_last, clockFormat.format(Date(last)))
+        findViewById<TextView>(R.id.diagAccount).apply {
+            val signedIn = Prefs.signedIn(this@MainActivity)
+            text = when {
+                !signedIn -> getString(R.string.diag_account_none)
+                Prefs.isAdmin(this@MainActivity) -> getString(R.string.diag_account_admin, Prefs.username(this@MainActivity))
+                else -> getString(R.string.diag_account, Prefs.username(this@MainActivity))
+            }
+            setTextColor(getColor(if (signedIn) R.color.ok else R.color.warn))
+        }
         refresh()
     }
 
@@ -380,6 +395,7 @@ class MainActivity : AppCompatActivity() {
         status == WaReplyListener.STATUS_GROUP_OFF -> getString(R.string.st_group_off) to R.color.text_dim
         status == WaReplyListener.STATUS_NO_ACTION -> getString(R.string.st_no_action) to R.color.bad
         status == WaReplyListener.STATUS_DUPLICATE -> getString(R.string.st_duplicate) to R.color.text_dim
+        status == WaReplyListener.STATUS_NO_LOGIN -> getString(R.string.st_no_login) to R.color.warn
         else -> status to R.color.text_dim
     }
 

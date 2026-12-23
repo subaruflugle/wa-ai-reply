@@ -167,6 +167,13 @@
                 android:textColor="@color/text_dim"
                 android:textSize="12sp" />
 
+            <TextView
+                android:id="@+id/diagAccount"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textColor="@color/text_dim"
+                android:textSize="12sp" />
+
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/testButton"
                 style="@style/Widget.MaterialComponents.Button.OutlinedButton"

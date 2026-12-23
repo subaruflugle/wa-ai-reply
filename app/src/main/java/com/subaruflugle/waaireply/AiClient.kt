@@ -16,8 +16,11 @@ import java.net.URL
 object AiClient {
 
     sealed class Outcome {
-        data class Ok(val reply: String) : Outcome()
+        data class Ok(val reply: String, val images: Int = 0) : Outcome()
         data class Fail(val reason: String) : Outcome()
+
+        /** The account is missing or its session expired: no reply until he signs in. */
+        object NeedLogin : Outcome()
     }
 
     private class Turn(val role: String, val content: String)
@@ -104,9 +107,9 @@ object AiClient {
         )
 
         val body = JSONObject().apply {
-            put("uid", Prefs.uid(context))
             put("model", Prefs.model(context))
             put("messages", messages)
+            put("turn", java.util.UUID.randomUUID().toString().replace("-", ""))
         }.toString()
 
         var conn: HttpURLConnection? = null
@@ -119,11 +122,15 @@ object AiClient {
                 doOutput = true
                 setRequestProperty("Content-Type", "application/json; charset=utf-8")
                 setRequestProperty("Accept", "application/json")
+                setRequestProperty("Authorization", "Bearer " + Prefs.token(context))
             }
             conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
             val code = conn.responseCode
             val stream = if (code in 200..299) conn.inputStream else conn.errorStream
             val text = stream?.bufferedReader()?.use(BufferedReader::readText).orEmpty()
+            if (code == 401) {
+                return@withContext Outcome.NeedLogin
+            }
             if (code !in 200..299) {
                 val msg = try {
                     JSONObject(text).optString("error")
@@ -132,21 +139,38 @@ object AiClient {
                 }
                 return@withContext Outcome.Fail(if (msg.isNotBlank()) msg else "HTTP " + code)
             }
-            val answer = try {
-                JSONObject(text).optString("answer").trim()
+            val json = try {
+                JSONObject(text)
             } catch (t: Throwable) {
-                ""
+                JSONObject()
             }
-            if (answer.isEmpty()) {
+            val answer = json.optString("answer").trim()
+            val drawn = ArrayList<String>()
+            val images = json.optJSONArray("images")
+            if (images != null) {
+                for (i in 0 until images.length()) {
+                    val src = images.optJSONObject(i)?.optString("src").orEmpty()
+                    if (src.startsWith("data:image/")) drawn.add(src)
+                }
+            }
+            if (answer.isEmpty() && drawn.isEmpty()) {
                 Outcome.Fail("empty answer")
             } else {
                 var clean = clean(answer)
                 if (link != null && !clean.contains("http")) {
                     clean = clean.trimEnd() + "\n" + link
                 }
+                // A reply sent from a WhatsApp notification can only carry text, so the
+                // picture travels as a short link the contact can open.
+                if (drawn.isNotEmpty()) {
+                    val picture = ImageHost.upload(drawn.first())
+                    if (!picture.isNullOrBlank()) {
+                        clean = if (clean.isBlank()) picture else clean.trimEnd() + "\n" + picture
+                    }
+                }
                 remember(chatKey, "user", message.ifBlank { "[media]" })
                 remember(chatKey, "assistant", clean)
-                Outcome.Ok(clean)
+                Outcome.Ok(clean, drawn.size)
             }
         } catch (t: Throwable) {
             Outcome.Fail(t.message ?: t.javaClass.simpleName)

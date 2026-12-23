@@ -82,6 +82,10 @@ class WaReplyListener : NotificationListenerService() {
             log.use { it.add("", "", "", "", if (Prefs.setupDone(this)) STATUS_OFF else STATUS_NO_SETUP) }
             return
         }
+        if (!Prefs.signedIn(this)) {
+            log.use { it.add("", "", "", "", STATUS_NO_LOGIN) }
+            return
+        }
         if (notification.flags and Notification.FLAG_GROUP_SUMMARY != 0) {
             log.use { it.add("", "", "", "", STATUS_GROUP_SUMMARY) }
             return
@@ -141,6 +145,10 @@ class WaReplyListener : NotificationListenerService() {
                         val result = deliver(target, outcome.reply)
                         rowLog.add(chat, sender, text, outcome.reply, result.status, result.detail)
                         if (result.status == STATUS_SENT || result.status == STATUS_ATTEMPTED) Prefs.markReply(this@WaReplyListener)
+                    }
+                    is AiClient.Outcome.NeedLogin -> {
+                        // Never answer as him without an account: leave the message alone.
+                        rowLog.add(chat, sender, text, "", STATUS_NO_LOGIN)
                     }
                     is AiClient.Outcome.Fail -> {
                         val result = deliver(target, FALLBACK)
@@ -440,6 +448,7 @@ class WaReplyListener : NotificationListenerService() {
         const val STATUS_GROUP_OFF = "skip_group_off"
         const val STATUS_NO_ACTION = "skip_no_action"
         const val STATUS_DUPLICATE = "skip_duplicate"
+        const val STATUS_NO_LOGIN = "skip_no_login"
         const val STATUS_SENT = "sent"
         const val STATUS_FALLBACK = "fallback"
         const val STATUS_SEND_FAILED = "send_failed"

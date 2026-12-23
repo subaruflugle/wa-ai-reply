@@ -1,9 +1,11 @@
 package com.subaruflugle.waaireply
 
+import android.content.Intent
 import android.os.Bundle
 import android.widget.ArrayAdapter
 import android.widget.EditText
 import android.widget.Spinner
+import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.SwitchCompat
@@ -52,5 +54,25 @@ class SettingsActivity : AppCompatActivity() {
             Toast.makeText(this, R.string.saved, Toast.LENGTH_SHORT).show()
             finish()
         }
+
+        renderAccount()
+        findViewById<MaterialButton>(R.id.accountButton).setOnClickListener {
+            if (Prefs.signedIn(this)) Prefs.clearAuth(this)
+            startActivity(Intent(this, LoginActivity::class.java))
+            finish()
+        }
+    }
+
+    private fun renderAccount() {
+        val signedIn = Prefs.signedIn(this)
+        val account = findViewById<TextView>(R.id.accountState)
+        account.text = when {
+            !signedIn -> getString(R.string.account_none)
+            Prefs.isAdmin(this) -> getString(R.string.account_admin, Prefs.username(this))
+            else -> getString(R.string.account_signed, Prefs.username(this))
+        }
+        account.setTextColor(getColor(if (signedIn) R.color.ok else R.color.warn))
+        findViewById<MaterialButton>(R.id.accountButton).text =
+            getString(if (signedIn) R.string.account_signout else R.string.account_signin)
     }
 }
