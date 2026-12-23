@@ -1,15 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="bg">#FF0E1113</color>
-    <color name="surface">#FF181C1F</color>
-    <color name="ink">#FF2E7D5B</color>
-    <color name="ink_dark">#FF1F5A41</color>
+    <color name="bg">#FF09090B</color>
+    <color name="surface">#FF121215</color>
+    <color name="surface_alt">#FF18181C</color>
+    <color name="input_bg">#FF0C0C0F</color>
+    <color name="border">#14FFFFFF</color>
+    <color name="border_accent">#3DE50914</color>
+    <color name="border_warn">#40F59E0B</color>
+    <color name="ink">#FFE50914</color>
+    <color name="ink_dark">#FFB00710</color>
+    <color name="ink_bright">#FFFF1E2D</color>
+    <color name="accent_soft">#29E50914</color>
     <color name="on_ink">#FFFFFFFF</color>
-    <color name="text">#FFE8ECEA</color>
-    <color name="text_dim">#FF9AA5A0</color>
+    <color name="text">#FFF4F4F5</color>
+    <color name="text_muted">#FFA1A1AA</color>
+    <color name="text_dim">#FF71717A</color>
     <color name="ok">#FF4CC38A</color>
-    <color name="warn">#FFE0A03A</color>
-    <color name="bad">#FFD9534F</color>
-    <color name="icon_bg">#FF0E1113</color>
-    <color name="icon_fg">#FF2E7D5B</color>
+    <color name="warn">#FFF59E0B</color>
+    <color name="bad">#FFFF4D58</color>
+    <color name="icon_bg">#FF09090B</color>
+    <color name="icon_fg">#FFE50914</color>
 </resources>

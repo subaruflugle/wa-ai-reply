@@ -10,7 +10,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.NotificationManagerCompat
 import com.google.android.material.button.MaterialButton
 
-/** First run: model, personality, notification access. Nothing runs until this is done. */
+/** First run: personality, notification access. Nothing runs until this is done. */
 class SetupActivity : AppCompatActivity() {
 
     private lateinit var accessState: TextView
@@ -20,18 +20,9 @@ class SetupActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_setup)
 
-        val model = findViewById<Spinner>(R.id.model)
         val personality = findViewById<Spinner>(R.id.personality)
         accessState = findViewById(R.id.accessState)
         startButton = findViewById(R.id.startButton)
-
-        model.adapter = ArrayAdapter(
-            this,
-            android.R.layout.simple_spinner_dropdown_item,
-            Prefs.MODELS.map { it.second }
-        )
-        val modelIndex = Prefs.MODELS.indexOfFirst { it.first == Prefs.model(this) }
-        if (modelIndex >= 0) model.setSelection(modelIndex)
 
         personality.adapter = ArrayAdapter(
             this,
@@ -50,7 +41,6 @@ class SetupActivity : AppCompatActivity() {
         }
 
         startButton.setOnClickListener {
-            Prefs.setModel(this, Prefs.MODELS[model.selectedItemPosition.coerceIn(0, Prefs.MODELS.size - 1)].first)
             Prefs.setPersonality(
                 this,
                 Prefs.PERSONALITIES[personality.selectedItemPosition.coerceIn(0, Prefs.PERSONALITIES.size - 1)].id

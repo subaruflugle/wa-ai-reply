@@ -1,9 +1,7 @@
 package com.subaruflugle.waaireply
 
-import android.app.ProgressDialog
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
@@ -41,11 +39,9 @@ class MainActivity : AppCompatActivity() {
     private var requiredUpdate: AppUpdater.RequiredUpdate? = null
     private var updateCheckDialog: AlertDialog? = null
     private var updatePrompt: AlertDialog? = null
-    private var updateProgress: ProgressDialog? = null
-    private var updateDownloadRunning = false
+    private var techOpen = false
 
     companion object {
-        private const val UNKNOWN_SOURCES_REQUEST = 4101
         private const val UPDATE_CHECK_INTERVAL_MS = 30 * 60 * 1000L
     }
 
@@ -64,6 +60,12 @@ class MainActivity : AppCompatActivity() {
             Prefs.setEnabled(this, checked)
             if (checked) ReplyService.start(this) else ReplyService.stop(this)
             render()
+        }
+
+        findViewById<View>(R.id.techHeader).setOnClickListener {
+            techOpen = !techOpen
+            findViewById<View>(R.id.techBody).visibility = if (techOpen) View.VISIBLE else View.GONE
+            findViewById<TextView>(R.id.techArrow).text = if (techOpen) "▴" else "▾"
         }
 
         findViewById<MaterialButton>(R.id.batteryButton).setOnClickListener {
@@ -201,9 +203,7 @@ class MainActivity : AppCompatActivity() {
                 updateCheckDialog = null
                 if (found != null) {
                     requiredUpdate = found
-                    val canInstall = Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
-                        packageManager.canRequestPackageInstalls()
-                    if (canInstall) downloadAndInstall(found) else showRequiredUpdate()
+                    showRequiredUpdate()
                 } else {
                     continueNormalStartup()
                 }
@@ -211,94 +211,34 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * The update is not downloaded inside the app: the button opens the APK link on the
+     * phone's browser, which is much faster than fetching it here first.
+     */
     private fun showRequiredUpdate() {
         val update = requiredUpdate ?: return
-        if (isFinishing || updateDownloadRunning || updatePrompt?.isShowing == true) return
-        val installPermissionMissing = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-            !packageManager.canRequestPackageInstalls()
-        val message = if (installPermissionMissing) {
-            getString(R.string.update_permission_message, update.version)
-        } else {
-            getString(R.string.update_required_message, update.version)
-        }
+        if (isFinishing || updatePrompt?.isShowing == true) return
         updatePrompt = AlertDialog.Builder(this)
             .setTitle(R.string.update_required_title)
-            .setMessage(message)
+            .setMessage(getString(R.string.update_required_message, update.version))
             .setCancelable(false)
-            .setPositiveButton(if (installPermissionMissing) R.string.update_allow_install else R.string.update_download) { _, _ ->
-                if (installPermissionMissing) {
-                    val intent = Intent(
-                        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                        Uri.parse("package:$packageName")
-                    )
-                    startActivityForResult(intent, UNKNOWN_SOURCES_REQUEST)
-                } else {
-                    downloadAndInstall(update)
-                }
+            .setPositiveButton(R.string.update_open_browser) { _, _ -> openUpdate(update) }
+            .setNegativeButton(R.string.update_recheck) { _, _ ->
+                requiredUpdate = null
+                checkForRequiredUpdate()
             }
             .create()
         updatePrompt?.show()
         updatePrompt?.setCanceledOnTouchOutside(false)
     }
 
-    @Deprecated("The installer and unknown-source settings return through this callback on supported Android versions")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == UNKNOWN_SOURCES_REQUEST) {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || packageManager.canRequestPackageInstalls()) {
-                requiredUpdate?.let { downloadAndInstall(it) }
-            } else {
-                showRequiredUpdate()
-            }
-        }
-    }
-
-    private fun downloadAndInstall(update: AppUpdater.RequiredUpdate) {
-        if (updateDownloadRunning) return
-        updatePrompt?.dismiss()
-        updateDownloadRunning = true
-        val progress = ProgressDialog(this).apply {
-            setTitle(R.string.update_downloading_title)
-            setMessage(getString(R.string.update_downloading_message))
-            setProgressStyle(ProgressDialog.STYLE_HORIZONTAL)
-            max = 100
-            progress = 0
-            setCancelable(false)
-            show()
-        }
-        updateProgress = progress
-        scope.launch {
-            val result = try {
-                Result.success(AppUpdater.downloadAndVerify(this@MainActivity, update) { value ->
-                    runOnUiThread { progress.progress = value }
-                })
-            } catch (t: Throwable) {
-                Result.failure(t)
-            }
-            runOnUiThread {
-                updateDownloadRunning = false
-                progress.dismiss()
-                updateProgress = null
-                result.onSuccess { apk ->
-                    try {
-                        startActivity(AppUpdater.installerIntent(this@MainActivity, apk))
-                    } catch (t: Throwable) {
-                        showUpdateError(t.message ?: getString(R.string.update_install_error))
-                    }
-                }.onFailure { error ->
-                    showUpdateError(error.message ?: getString(R.string.update_download_error))
-                }
-            }
-        }
-    }
-
-    private fun showUpdateError(message: String) {
-        AlertDialog.Builder(this)
-            .setTitle(R.string.update_error_title)
-            .setMessage(message)
-            .setCancelable(false)
-            .setPositiveButton(R.string.update_retry) { _, _ -> showRequiredUpdate() }
-            .show()
+    private fun openUpdate(update: AppUpdater.RequiredUpdate) {
+        val opened = AppUpdater.openDownload(this, update)
+        Toast.makeText(
+            this,
+            if (opened) R.string.update_opened else R.string.update_open_failed,
+            Toast.LENGTH_LONG
+        ).show()
     }
 
     private fun render() {
@@ -318,7 +258,7 @@ class MainActivity : AppCompatActivity() {
         val exempt = power != null && power.isIgnoringBatteryOptimizations(packageName)
         findViewById<TextView>(R.id.batteryState).apply {
             text = getString(if (exempt) R.string.battery_on else R.string.battery_off)
-            setTextColor(getColor(if (exempt) R.color.ok else R.color.text_dim))
+            setTextColor(getColor(if (exempt) R.color.ok else R.color.text_muted))
         }
         findViewById<MaterialButton>(R.id.batteryButton).visibility =
             if (exempt) View.GONE else View.VISIBLE
@@ -349,10 +289,10 @@ class MainActivity : AppCompatActivity() {
             if (last <= 0L) getString(R.string.diag_never) else getString(R.string.diag_last, clockFormat.format(Date(last)))
         findViewById<TextView>(R.id.diagAccount).apply {
             val signedIn = Prefs.signedIn(this@MainActivity)
-            text = when {
-                !signedIn -> getString(R.string.diag_account_none)
-                Prefs.isAdmin(this@MainActivity) -> getString(R.string.diag_account_admin, Prefs.username(this@MainActivity))
-                else -> getString(R.string.diag_account, Prefs.username(this@MainActivity))
+            text = if (signedIn) {
+                getString(R.string.diag_account, Prefs.username(this@MainActivity))
+            } else {
+                getString(R.string.diag_account_none)
             }
             setTextColor(getColor(if (signedIn) R.color.ok else R.color.warn))
         }
@@ -404,7 +344,7 @@ class MainActivity : AppCompatActivity() {
         adapter.submit(rows)
         findViewById<View>(R.id.logEmpty).visibility = if (rows.isEmpty()) View.VISIBLE else View.GONE
         findViewById<TextView>(R.id.logCount).text =
-            getString(R.string.log_count, rows.size)
+            if (rows.isEmpty()) getString(R.string.log_count_empty) else getString(R.string.log_count, rows.size)
     }
 
     private inner class ReplyAdapter : RecyclerView.Adapter<ReplyAdapter.Holder>() {
@@ -440,6 +380,7 @@ class MainActivity : AppCompatActivity() {
             fun bind(entry: ReplyLog.Entry) {
                 chat.text = entry.chat.ifBlank { entry.sender }
                 sender.text = entry.sender
+                sender.visibility = if (entry.sender.isBlank()) View.GONE else View.VISIBLE
                 time.text = timeFormat.format(Date(entry.ts))
                 incoming.text = if (entry.incoming.isBlank()) "—" else entry.incoming
                 reply.text = entry.reply

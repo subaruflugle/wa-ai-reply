@@ -8,7 +8,13 @@ import java.util.UUID
 object Prefs {
 
     const val DEFAULT_ENDPOINT = "https://mo-ai-api.adhm60160.workers.dev"
-    const val DEFAULT_MODEL = "@cf/mistralai/mistral-small-3.1-24b-instruct"
+
+    /**
+     * One model only: fast, reads pictures and writes the image prompt for the pictures
+     * it draws or edits. It replaced the list of models that used to be in settings.
+     */
+    const val DEFAULT_MODEL = "@cf/google/gemma-4-26b-a4b-it"
+    const val MODEL_LABEL = "Gemma 4"
 
     data class Personality(val id: String, val label: String, val prompt: String)
 
@@ -17,14 +23,6 @@ object Prefs {
         Personality("short", "جاد ومختصر", "رد جاد ومختصر جدًا، من غير هزار ولا إيموجي."),
         Personality("fun", "ودود ومرح", "رد ودود ومرح، وإيموجي بسيط في الآخر."),
         Personality("formal", "رسمي", "رد رسمي مؤدب بالفصحى.")
-    )
-
-    val MODELS = listOf(
-        "@cf/mistralai/mistral-small-3.1-24b-instruct" to "Mistral Small 3.1 - الأسرع",
-        "@cf/zai-org/glm-4.7-flash" to "GLM 4.7 Flash",
-        "@cf/google/gemma-4-26b-a4b-it" to "Gemma 4",
-        "@cf/meta/llama-3.3-70b-instruct-fp8-fast" to "Llama 3.3 70B",
-        "@cf/qwen/qwen3.8-27b" to "Qwen 3.8"
     )
 
     private fun sp(c: Context): SharedPreferences =
@@ -61,12 +59,8 @@ object Prefs {
     @Suppress("UNUSED_PARAMETER")
     fun endpoint(c: Context): String = DEFAULT_ENDPOINT
 
-    fun model(c: Context): String {
-        val v = sp(c).getString("model", DEFAULT_MODEL) ?: DEFAULT_MODEL
-        return if (v.isBlank()) DEFAULT_MODEL else v
-    }
-
-    fun setModel(c: Context, v: String) = sp(c).edit().putString("model", v).apply()
+    /** Always the one model: a model picked in an older version is ignored. */
+    fun model(c: Context): String = DEFAULT_MODEL
 
     /** Pause between two replies in the same chat, in seconds. */
     /** Chat fallback through accessibility: on unless he turns it off. */

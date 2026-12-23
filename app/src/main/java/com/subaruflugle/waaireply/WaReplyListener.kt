@@ -137,7 +137,10 @@ class WaReplyListener : NotificationListenerService() {
         val gap = Prefs.gapSeconds(this) * 1000L
 
         ReplyQueues.submit(scope, chatKey, gap) {
-            val outcome = AiClient.reply(this@WaReplyListener, chatKey, sender, text, isGroup, hasText)
+            // A picture the contact sent rides along, so the model can look at it and
+            // send back an edited version when that is what was asked for.
+            val photo = IncomingImage.dataUrl(this@WaReplyListener, notification)
+            val outcome = AiClient.reply(this@WaReplyListener, chatKey, sender, text, isGroup, hasText, photo)
             val rowLog = ReplyLog(this@WaReplyListener)
             try {
                 when (outcome) {

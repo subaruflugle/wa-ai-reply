@@ -1,17 +1,102 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.WaAiReply" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+    <style name="Theme.WaAiReply" parent="Theme.MaterialComponents.NoActionBar">
         <item name="colorPrimary">@color/ink</item>
         <item name="colorPrimaryVariant">@color/ink_dark</item>
         <item name="colorOnPrimary">@color/on_ink</item>
         <item name="colorSecondary">@color/ink</item>
         <item name="colorOnSecondary">@color/on_ink</item>
+        <item name="colorSurface">@color/surface</item>
+        <item name="colorOnSurface">@color/text</item>
+        <item name="colorError">@color/bad</item>
         <item name="android:layoutDirection">rtl</item>
         <item name="android:textDirection">locale</item>
         <item name="android:windowBackground">@color/bg</item>
         <item name="android:statusBarColor">@color/bg</item>
         <item name="android:navigationBarColor">@color/bg</item>
         <item name="android:textColorPrimary">@color/text</item>
-        <item name="android:textColorSecondary">@color/text_dim</item>
+        <item name="android:textColorSecondary">@color/text_muted</item>
+        <item name="android:textColorHint">@color/text_dim</item>
+        <item name="android:colorAccent">@color/ink_bright</item>
+        <item name="android:colorControlActivated">@color/ink_bright</item>
+    </style>
+
+    <style name="Card" parent="Widget.MaterialComponents.CardView">
+        <item name="cardBackgroundColor">@color/surface</item>
+        <item name="cardCornerRadius">20dp</item>
+        <item name="cardElevation">0dp</item>
+        <item name="strokeColor">@color/border</item>
+        <item name="strokeWidth">1dp</item>
+    </style>
+
+    <style name="Card.Accent">
+        <item name="strokeColor">@color/border_accent</item>
+    </style>
+
+    <style name="Card.Warn">
+        <item name="strokeColor">@color/border_warn</item>
+    </style>
+
+    <style name="Btn" parent="Widget.MaterialComponents.Button">
+        <item name="backgroundTint">@color/ink</item>
+        <item name="android:textColor">@color/on_ink</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="cornerRadius">14dp</item>
+        <item name="android:minHeight">48dp</item>
+    </style>
+
+    <style name="Btn.Outline" parent="Widget.MaterialComponents.Button.OutlinedButton">
+        <item name="android:textColor">@color/text</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="strokeColor">@color/border_accent</item>
+        <item name="strokeWidth">1dp</item>
+        <item name="cornerRadius">14dp</item>
+        <item name="android:minHeight">44dp</item>
+    </style>
+
+    <style name="Btn.Ghost" parent="Widget.MaterialComponents.Button.TextButton">
+        <item name="android:textColor">@color/text_muted</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="cornerRadius">14dp</item>
+        <item name="android:minHeight">44dp</item>
+    </style>
+
+    <style name="Input" parent="Widget.AppCompat.EditText">
+        <item name="android:background">@drawable/bg_input</item>
+        <item name="android:padding">14dp</item>
+        <item name="android:textColor">@color/text</item>
+        <item name="android:textColorHint">@color/text_dim</item>
+        <item name="android:textSize">14sp</item>
+    </style>
+
+    <style name="Label">
+        <item name="android:textColor">@color/text_muted</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="SectionTitle">
+        <item name="android:textColor">@color/text</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="Title">
+        <item name="android:textColor">@color/text</item>
+        <item name="android:textSize">25sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="Body">
+        <item name="android:textColor">@color/text_muted</item>
+        <item name="android:textSize">12sp</item>
+    </style>
+
+    <style name="Hint">
+        <item name="android:textColor">@color/text_dim</item>
+        <item name="android:textSize">11sp</item>
     </style>
 </resources>

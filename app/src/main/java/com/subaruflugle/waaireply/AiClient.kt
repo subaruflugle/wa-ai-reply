@@ -46,7 +46,8 @@ object AiClient {
         sender: String,
         message: String,
         isGroup: Boolean,
-        hasText: Boolean
+        hasText: Boolean,
+        photo: String? = null
     ): Outcome = withContext(Dispatchers.IO) {
         val base = Prefs.endpoint(context).trimEnd('/')
         val link = if (hasText && LinkFinder.asksForSite(message)) {
@@ -54,6 +55,7 @@ object AiClient {
         } else {
             null
         }
+        val hasPhoto = !photo.isNullOrBlank()
         val assistantName = Prefs.assistantName(context)
         val prompt = buildString {
             append("إنت بترد على واتساب بدل صاحب الرقم، بالنيابة عنه، ومحادثة زي أي شات مع AI.\n")
@@ -65,9 +67,18 @@ object AiClient {
                 append("نص الرسالة: \"")
                 append(message)
                 append("\"\n")
+            } else if (hasPhoto) {
+                append("الرسالة جاية من غير نص، ومعاها صورة.\n")
             } else {
                 append("الرسالة اللي وصلت ملهاش نص — ممكن تكون ملصق أو صورة أو فويس أو رياكشن. ")
                 append("رد عليها كأنك شفتها: إيموجي مناسب أو سطر قصير يقول إنك وصلت أو مستني التفاصيل.\n")
+            }
+            if (hasPhoto) {
+                append("مرفق معاك الصورة اللي بعتها المرسل. بص عليها قبل ما ترد.\n")
+                append("لو طلب تعديل فيها (زي: خليها أبيض وأسود، غيّر الخلفية، شيل حاجة، ضيف حاجة)، ")
+                append("نفّذ التعديل المطلوب واكتب في آخر ردك سطر واحد بس بالشكل: ")
+                append("[[image: وصف إنجليزي دقيق للصورة بعد التعديل، بنفس الشخص والتفاصيل اللي في الصورة]] ")
+                append("ثم توقّف. ولو مش طالب تعديل، رد على النص عادي من غير وصف الصورة.\n")
             }
             append("اكتب الرد المناسب بس: قصير، طبيعي، بنفس لغة الرسالة وبلهجة المرسل. ")
             append("من غير أي مقدمة أو شرح، ومن غير علامات اقتباس حوالين الرد.\n")
@@ -103,6 +114,9 @@ object AiClient {
             JSONObject().apply {
                 put("role", "user")
                 put("content", prompt)
+                if (hasPhoto) {
+                    put("images", JSONArray().put(photo))
+                }
             }
         )
 
@@ -118,7 +132,7 @@ object AiClient {
             conn = (url.openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
                 connectTimeout = 20000
-                readTimeout = 60000
+                readTimeout = 90000
                 doOutput = true
                 setRequestProperty("Content-Type", "application/json; charset=utf-8")
                 setRequestProperty("Accept", "application/json")
@@ -161,14 +175,14 @@ object AiClient {
                     clean = clean.trimEnd() + "\n" + link
                 }
                 // A reply sent from a WhatsApp notification can only carry text, so the
-                // picture travels as a short link the contact can open.
+                // picture (new or edited) travels as a short link the contact can open.
                 if (drawn.isNotEmpty()) {
                     val picture = ImageHost.upload(drawn.first())
                     if (!picture.isNullOrBlank()) {
                         clean = if (clean.isBlank()) picture else clean.trimEnd() + "\n" + picture
                     }
                 }
-                remember(chatKey, "user", message.ifBlank { "[media]" })
+                remember(chatKey, "user", message.ifBlank { if (hasPhoto) "[صورة]" else "[media]" })
                 remember(chatKey, "assistant", clean)
                 Outcome.Ok(clean, drawn.size)
             }
