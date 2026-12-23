@@ -12,30 +12,53 @@ import java.io.InputStream
 
 /**
  * Pulls the picture a contact sent out of its WhatsApp notification, so the model can
- * look at it and the app can send back an edited version.
+ * look at it and the app can send back an edited version of that same picture.
  *
  * WhatsApp puts the photo in the notification only when it shows a preview of it; when
  * there is nothing to read this returns null and the reply goes ahead as text.
  */
 object IncomingImage {
 
-    private const val MAX_SIDE = 1024
+    /** The reading copy the chat model sees, and the smaller copy the editing model takes. */
+    class Photo(
+        val dataUrl: String,
+        val editDataUrl: String,
+        val editWidth: Int,
+        val editHeight: Int
+    )
+
+    private const val MAX_SIDE = 1024      // the vision model reads this one
+    private const val EDIT_MAX_SIDE = 500  // the editing model takes input pictures under 512x512
     private const val QUALITY = 82
 
-    /** The picture as a data URL the Worker accepts, or null when the notification has none. */
-    fun dataUrl(context: Context, notification: Notification): String? {
-        val bitmap = picture(context, notification) ?: return null
-        return try {
-            val scaled = scale(bitmap)
-            val bytes = ByteArrayOutputStream()
-            scaled.compress(Bitmap.CompressFormat.JPEG, QUALITY, bytes)
-            if (scaled !== bitmap) scaled.recycle()
-            bitmap.recycle()
-            val data = bytes.toByteArray()
-            if (data.isEmpty()) null else "data:image/jpeg;base64," + Base64.encodeToString(data, Base64.NO_WRAP)
+    /** The picture, encoded for both the chat model and the editing model, or null when there is none. */
+    fun photo(context: Context, notification: Notification): Photo? {
+        val source = picture(context, notification) ?: return null
+        try {
+            val seen = scale(source, MAX_SIDE)
+            val edit = scale(source, EDIT_MAX_SIDE)
+            try {
+                val seenUrl = encode(seen) ?: return null
+                val editUrl = encode(edit) ?: seenUrl
+                return Photo(seenUrl, editUrl, edit.width, edit.height)
+            } finally {
+                if (seen !== source) seen.recycle()
+                if (edit !== source && edit !== seen) edit.recycle()
+            }
         } catch (t: Throwable) {
-            null
+            return null
+        } finally {
+            source.recycle()
         }
+    }
+
+    private fun encode(bitmap: Bitmap): String? = try {
+        val bytes = ByteArrayOutputStream()
+        bitmap.compress(Bitmap.CompressFormat.JPEG, QUALITY, bytes)
+        val data = bytes.toByteArray()
+        if (data.isEmpty()) null else "data:image/jpeg;base64," + Base64.encodeToString(data, Base64.NO_WRAP)
+    } catch (t: Throwable) {
+        null
     }
 
     private fun picture(context: Context, notification: Notification): Bitmap? {
@@ -69,10 +92,10 @@ object IncomingImage {
         null
     }
 
-    private fun scale(bitmap: Bitmap): Bitmap {
+    private fun scale(bitmap: Bitmap, maxSide: Int): Bitmap {
         val longest = maxOf(bitmap.width, bitmap.height)
-        if (longest <= MAX_SIDE) return bitmap
-        val ratio = MAX_SIDE.toFloat() / longest.toFloat()
+        if (longest <= maxSide) return bitmap
+        val ratio = maxSide.toFloat() / longest.toFloat()
         return Bitmap.createScaledBitmap(
             bitmap,
             (bitmap.width * ratio).toInt().coerceAtLeast(1),
