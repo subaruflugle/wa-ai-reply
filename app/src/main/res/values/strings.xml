@@ -21,7 +21,7 @@
     <string name="log_empty">مفيش ردود لسه.</string>
     <string name="tech_details">التفاصيل التقنية</string>
     <string name="status_sent">اتبعت ووصلت</string>
-    <string name="status_emoji">اتبعت، إيموجي بدل الرد</string>
+    <string name="status_emoji">اتبعت سطر بدل الرد</string>
     <string name="status_failed">الإرسال فشل</string>
     <string name="status_error">مشكلة</string>
 

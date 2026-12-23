@@ -11,8 +11,8 @@ android {
         applicationId = "com.subaruflugle.waaireply"
         minSdk = 26
         targetSdk = 34
-        versionCode = 16
-        versionName = "1.6.0"
+        versionCode = 17
+        versionName = "1.7.0"
     }
 
     // The signing key is not in this repository and its passwords are not in this file.

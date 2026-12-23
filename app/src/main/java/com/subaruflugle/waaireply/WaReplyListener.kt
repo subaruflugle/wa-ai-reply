@@ -456,7 +456,8 @@ class WaReplyListener : NotificationListenerService() {
     companion object {
         private const val TAG = "WaReply"
         private const val CONFIRM_TRIES_FOR_LOG = 2
-        private const val FALLBACK = "👍"
+        /** Last resort when no answer could be had: a plain line, never an emoji. */
+        private const val FALLBACK = "لحظة، هرجع لك بعد شوية."
 
         @Volatile
         var connected = false

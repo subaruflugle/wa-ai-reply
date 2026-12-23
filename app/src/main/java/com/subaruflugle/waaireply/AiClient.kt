@@ -2,6 +2,7 @@ package com.subaruflugle.waaireply
 
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -27,6 +28,10 @@ object AiClient {
 
     private val history = LinkedHashMap<String, ArrayDeque<Turn>>()
     private const val HISTORY_TURNS = 4
+
+    /** A rate limited answer is asked for again, spaced out, before giving up. */
+    private const val MAX_RATE_RETRIES = 3
+    private const val MAX_RATE_WAIT_MS = 45_000L
 
     /** What the contact gets when a change to their own picture could not be made. */
     private const val EDIT_FAILED = "معلش، تعديل الصورة ما نجحش. ابعت الصورة تاني أو اطلب تعديل تاني."
@@ -79,6 +84,8 @@ object AiClient {
                 append("ولو مش طالب تعديل، رد عادي من غير وصف الصورة.\n")
             }
             append("اكتب الرد بس: قصير، طبيعي، بلهجة الرسالة، من غير مقدمة ولا علامات اقتباس.\n")
+            append("ردك يجاوب الرسالة دي بالظبط، ومن غير أي حاجة مش فيها: متخترعش اسم ولا سعر ")
+            append("ولا ميعاد ولا وعد. لو مش عارف حاجة، قول بصراحة إنك مش عارف.\n")
             append("الأسلوب: ").append(Prefs.personality(context).prompt).append('\n')
             if (link != null) {
                 append("الرسالة بتسأل عن موقع، واللينك الصح: ").append(link).append(" — حطه زي ما هو.\n")
@@ -118,35 +125,36 @@ object AiClient {
             if (hasPhoto) put("noDraw", true)
         }.toString()
 
-        var conn: HttpURLConnection? = null
-        try {
-            val url = URL(base + "/api/chat")
-            conn = (url.openConnection() as HttpURLConnection).apply {
-                requestMethod = "POST"
-                connectTimeout = 20000
-                readTimeout = 90000
-                doOutput = true
-                setRequestProperty("Content-Type", "application/json; charset=utf-8")
-                setRequestProperty("Accept", "application/json")
-                setRequestProperty("Authorization", "Bearer " + Prefs.token(context))
+        var attempt = 0
+        while (true) {
+            val response = try {
+                postChat(base + "/api/chat", body, Prefs.token(context))
+            } catch (t: Throwable) {
+                return@withContext Outcome.Fail(t.message ?: t.javaClass.simpleName)
             }
-            conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
-            val code = conn.responseCode
-            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
-            val text = stream?.bufferedReader()?.use(BufferedReader::readText).orEmpty()
-            if (code == 401) {
+            if (response.code == 429) {
+                // The server is limiting requests. Wait as long as it asks, spaced out, and ask
+                // again: the person gets a real answer, just a little later.
+                if (attempt >= MAX_RATE_RETRIES) {
+                    return@withContext Outcome.Fail("السيرفر كان مشغول بعد " + (attempt + 1) + " محاولات")
+                }
+                attempt++
+                delay(response.waitBeforeRetry(attempt))
+                continue
+            }
+            if (response.code == 401) {
                 return@withContext Outcome.NeedLogin
             }
-            if (code !in 200..299) {
+            if (response.code !in 200..299) {
                 val msg = try {
-                    JSONObject(text).optString("error")
+                    JSONObject(response.text).optString("error")
                 } catch (t: Throwable) {
                     ""
                 }
-                return@withContext Outcome.Fail(if (msg.isNotBlank()) msg else "HTTP " + code)
+                return@withContext Outcome.Fail(if (msg.isNotBlank()) msg else "HTTP " + response.code)
             }
             val json = try {
-                JSONObject(text)
+                JSONObject(response.text)
             } catch (t: Throwable) {
                 JSONObject()
             }
@@ -173,29 +181,65 @@ object AiClient {
                 drawn.add(edited)
             }
             if (answer.isEmpty() && drawn.isEmpty()) {
-                Outcome.Fail("empty answer")
-            } else {
-                var clean = clean(answer)
-                if (link != null && !clean.contains("http")) {
-                    clean = clean.trimEnd() + "\n" + link
-                }
-                // A reply sent from a WhatsApp notification can only carry text, so the
-                // picture (new or edited) travels as a short link the contact can open.
-                if (drawn.isNotEmpty()) {
-                    val picture = ImageHost.upload(drawn.first())
-                    if (!picture.isNullOrBlank()) {
-                        clean = if (clean.isBlank()) picture else clean.trimEnd() + "\n" + picture
-                    }
-                }
-                remember(chatKey, "user", message.ifBlank { if (hasPhoto) "[صورة]" else "[media]" })
-                remember(chatKey, "assistant", clean)
-                Outcome.Ok(clean, drawn.size)
+                return@withContext Outcome.Fail("empty answer")
             }
-        } catch (t: Throwable) {
-            Outcome.Fail(t.message ?: t.javaClass.simpleName)
+            var clean = clean(answer)
+            if (link != null && !clean.contains("http")) {
+                clean = clean.trimEnd() + "\n" + link
+            }
+            // A reply sent from a WhatsApp notification can only carry text, so the
+            // picture (new or edited) travels as a short link the contact can open.
+            if (drawn.isNotEmpty()) {
+                val picture = ImageHost.upload(drawn.first())
+                if (!picture.isNullOrBlank()) {
+                    clean = if (clean.isBlank()) picture else clean.trimEnd() + "\n" + picture
+                }
+            }
+            remember(chatKey, "user", message.ifBlank { if (hasPhoto) "[صورة]" else "[media]" })
+            remember(chatKey, "assistant", clean)
+            return@withContext Outcome.Ok(clean, drawn.size)
+        }
+        // Every branch above returns; this keeps the lambda's type clear.
+        return@withContext Outcome.Fail("no answer")
+    }
+
+    private class Response(val code: Int, val text: String, val retryAfterMs: Long) {
+        /** How long to wait before asking again: at least what the server asked for, spaced out. */
+        fun waitBeforeRetry(attempt: Int): Long =
+            maxOf(retryAfterMs, 2_000L * attempt).coerceAtMost(MAX_RATE_WAIT_MS)
+    }
+
+    private fun postChat(url: String, body: String, token: String): Response {
+        var conn: HttpURLConnection? = null
+        try {
+            conn = (URL(url).openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = 20000
+                readTimeout = 90000
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                setRequestProperty("Accept", "application/json")
+                setRequestProperty("Authorization", "Bearer " + token)
+            }
+            conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+            val code = conn.responseCode
+            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+            val text = stream?.bufferedReader()?.use(BufferedReader::readText).orEmpty()
+            return Response(code, text, retryAfterMs(text, conn.getHeaderField("Retry-After")))
         } finally {
             conn?.disconnect()
         }
+    }
+
+    /** What the server asked us to wait: the seconds in its body, or its Retry-After header. */
+    private fun retryAfterMs(body: String, header: String?): Long {
+        val fromBody = try {
+            JSONObject(body).optDouble("retryAfter", 0.0)
+        } catch (t: Throwable) {
+            0.0
+        }
+        val seconds = if (fromBody > 0) fromBody else header?.trim()?.toDoubleOrNull() ?: 0.0
+        return if (seconds > 0) (seconds * 1000).toLong() else 0L
     }
 
     /** Sends the contact's own picture to the Worker to be edited, and returns the edited picture. */
