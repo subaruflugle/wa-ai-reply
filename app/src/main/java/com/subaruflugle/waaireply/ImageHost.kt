@@ -30,8 +30,10 @@ object ImageHost {
         try {
             conn = (URL(HOST + "/" + topic).openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
-                connectTimeout = 20000
-                readTimeout = 30000
+                // The reply waits for this link, so a slow host has to fail fast instead of
+                // holding the answer back.
+                connectTimeout = 8000
+                readTimeout = 12000
                 doOutput = true
                 setRequestProperty("Content-Type", "image/jpeg")
                 setRequestProperty("Filename", "image.jpg")

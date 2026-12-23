@@ -11,23 +11,33 @@ android {
         applicationId = "com.subaruflugle.waaireply"
         minSdk = 26
         targetSdk = 34
-        versionCode = 14
-        versionName = "1.4.0"
+        versionCode = 15
+        versionName = "1.5.0"
     }
 
+    // The signing key is not in this repository and its passwords are not in this file.
+    // GitHub Actions writes the keystore from a secret and passes the passwords in the
+    // environment, so nothing secret is in the source.
+    val signingStore = System.getenv("SIGNING_STORE_FILE").orEmpty()
+    val signingReady = signingStore.isNotBlank()
+
     signingConfigs {
-        create("release") {
-            storeFile = rootProject.file("keystore/wa-ai-reply.jks")
-            storePassword = "waaireply2026"
-            keyAlias = "waaireply"
-            keyPassword = "waaireply2026"
+        if (signingReady) {
+            create("release") {
+                storeFile = file(signingStore)
+                storePassword = System.getenv("SIGNING_STORE_PASSWORD")
+                keyAlias = System.getenv("SIGNING_KEY_ALIAS")
+                keyPassword = System.getenv("SIGNING_KEY_PASSWORD")
+            }
         }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("release")
+            if (signingReady) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }

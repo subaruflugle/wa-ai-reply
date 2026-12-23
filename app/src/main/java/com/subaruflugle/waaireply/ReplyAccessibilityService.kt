@@ -34,21 +34,11 @@ class ReplyAccessibilityService : AccessibilityService() {
 
     /** Blocking: call from a worker thread. Returns true when the send button was tapped. */
     fun sendThroughChat(packageName: String, contentIntent: PendingIntent?, text: String): Boolean {
-        val context = applicationContext
-        try {
-            if (contentIntent != null) {
-                contentIntent.send()
-            } else {
-                val launch = context.packageManager.getLaunchIntentForPackage(packageName)
-                launch?.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                if (launch != null) context.startActivity(launch) else return false
-            }
-        } catch (t: Throwable) {
-            Log.w(TAG, "could not open the chat", t)
-            return false
-        }
+        if (!openChat(packageName, contentIntent)) return false
 
         val field = waitFor(packageName, FIELD_IDS, 6000) ?: return finish(packageName, false)
+        // If the reply is already in the chat, it went out before and must not be typed again.
+        if (chatShowsText(packageName, text)) return finish(packageName, true)
         field.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
         val args = Bundle()
         args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
@@ -60,6 +50,47 @@ class ReplyAccessibilityService : AccessibilityService() {
         val clicked = clickSelfOrParent(send)
         Thread.sleep(600)
         return finish(packageName, clicked)
+    }
+
+    /** True when a message bubble in the chat that is open right now already says this. */
+    private fun chatShowsText(packageName: String, text: String): Boolean {
+        val wanted = text.trim()
+        if (wanted.isEmpty()) return false
+        val root = rootInActiveWindow ?: return false
+        if (root.packageName != packageName) return false
+        val queue = ArrayDeque<AccessibilityNodeInfo>()
+        queue.add(root)
+        var visited = 0
+        while (queue.isNotEmpty() && visited < 600) {
+            val node = queue.removeFirst()
+            visited++
+            val id = node.viewIdResourceName.orEmpty()
+            val value = node.text?.toString()?.trim().orEmpty()
+            if (value == wanted && (id.endsWith("message_text") || id.endsWith("conversation_text"))) {
+                return true
+            }
+            for (i in 0 until node.childCount) {
+                node.getChild(i)?.let { queue.add(it) }
+            }
+        }
+        return false
+    }
+
+    private fun openChat(packageName: String, contentIntent: PendingIntent?): Boolean {
+        val context = applicationContext
+        return try {
+            if (contentIntent != null) {
+                contentIntent.send()
+            } else {
+                val launch = context.packageManager.getLaunchIntentForPackage(packageName)
+                launch?.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                if (launch != null) context.startActivity(launch) else return false
+            }
+            true
+        } catch (t: Throwable) {
+            Log.w(TAG, "could not open the chat", t)
+            false
+        }
     }
 
     private fun finish(packageName: String, ok: Boolean): Boolean {

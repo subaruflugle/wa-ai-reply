@@ -8,7 +8,6 @@ import android.net.Uri
 import android.util.Base64
 import androidx.core.app.NotificationCompat
 import java.io.ByteArrayOutputStream
-import java.io.InputStream
 
 /**
  * Pulls the picture a contact sent out of its WhatsApp notification, so the model can
@@ -63,6 +62,8 @@ object IncomingImage {
 
     private fun picture(context: Context, notification: Notification): Bitmap? {
         val extras = notification.extras ?: return null
+        // The system already decoded this one for the notification, so it cannot be sampled
+        // here; it is the smaller of the two copies WhatsApp posts.
         val direct = try {
             @Suppress("DEPRECATION")
             extras.getParcelable<Bitmap>(Notification.EXTRA_PICTURE)
@@ -85,11 +86,33 @@ object IncomingImage {
         return null
     }
 
+    /**
+     * Reads the picture at the size the model needs, not at the size it was taken. A full
+     * phone camera picture decoded first and shrunk afterwards can run a small phone out of
+     * memory, so the bounds are read first and only a sampled copy is decoded.
+     */
     private fun read(context: Context, uri: Uri): Bitmap? = try {
-        val stream: InputStream? = context.contentResolver.openInputStream(uri)
-        stream?.use { BitmapFactory.decodeStream(it) }
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+            null
+        } else {
+            val options = BitmapFactory.Options().apply {
+                inSampleSize = sampleSize(bounds.outWidth, bounds.outHeight, MAX_SIDE)
+            }
+            context.contentResolver.openInputStream(uri)?.use {
+                BitmapFactory.decodeStream(it, null, options)
+            }
+        }
     } catch (t: Throwable) {
         null
+    }
+
+    /** The smallest power-of-two shrink that still leaves the longer side at or above maxSide. */
+    private fun sampleSize(width: Int, height: Int, maxSide: Int): Int {
+        var sample = 1
+        while (maxOf(width, height) / (sample * 2) >= maxSide) sample *= 2
+        return sample
     }
 
     private fun scale(bitmap: Bitmap, maxSide: Int): Bitmap {

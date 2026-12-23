@@ -109,7 +109,10 @@ class WaReplyListener : NotificationListenerService() {
             return
         }
         val chatKey = (notification.shortcutId ?: incoming.chat) + "|" + sbn.packageName
-        val messageKey = chatKey + "|" + incoming.text.hashCode() + "|" + sbn.postTime
+        // The message's own time, not the notification's post time: WhatsApp re-posts the
+        // same notification on every update, and that must never answer one message twice.
+        val stamp = if (incoming.time > 0) incoming.time else sbn.postTime
+        val messageKey = chatKey + "|" + incoming.text.hashCode() + "|" + stamp
         if (Prefs.seen(this, messageKey)) {
             log.use { it.add(incoming.chat, incoming.sender, incoming.text, "", STATUS_DUPLICATE) }
             return
@@ -287,9 +290,9 @@ class WaReplyListener : NotificationListenerService() {
      * WhatsApp shows the newest message of a chat in its notification. If our reply shows up
      * there within a few seconds, it really was accepted; otherwise we cannot claim delivery.
      */
-    private fun confirmed(target: Target, text: String): Boolean {
+    private fun confirmed(target: Target, text: String, tries: Int = 4): Boolean {
         val wanted = text.trim()
-        repeat(4) {
+        repeat(tries) {
             Thread.sleep(700)
             val notification = liveNotification(target)?.notification ?: return false
             val style = try {
@@ -329,25 +332,32 @@ class WaReplyListener : NotificationListenerService() {
         var started = System.currentTimeMillis()
         var sincePost = if (target.postedAt > 0) started - target.postedAt else -1
         var accepted = sendReply(live, text)
-        if (accepted && confirmed(target, text)) {
-            return Delivery(STATUS_SENT, detailOf(target, true, sincePost, true, true))
+        if (!accepted) {
+            // The system refused it, so nothing went out. The action may have been replaced by
+            // a notification update in the meantime: fetch it again and try once more.
+            live = liveReplyAction(target)
+            if (live != null) {
+                started = System.currentTimeMillis()
+                sincePost = if (target.postedAt > 0) started - target.postedAt else -1
+                accepted = sendReply(live, text)
+            }
         }
 
-        // Nothing showed up: the PendingIntent we just used may have been replaced by an
-        // update in the meantime. Fetch the notification's action again and retry once.
-        live = liveReplyAction(target)
-        if (live != null) {
-            started = System.currentTimeMillis()
-            sincePost = if (target.postedAt > 0) started - target.postedAt else -1
-            accepted = sendReply(live, text)
-            if (accepted && confirmed(target, text)) {
-                return Delivery(STATUS_SENT, detailOf(target, true, sincePost, true, true, retried = true))
-            }
+        if (accepted) {
+            // One accepted send is the answer: it is already on its way, so nothing waits on it
+            // and it is never sent again. The quick look below only records whether it showed
+            // up in the notification; it changes nothing about the send.
+            val landed = confirmed(target, text, CONFIRM_TRIES_FOR_LOG)
+            return Delivery(
+                if (landed) STATUS_SENT else STATUS_ATTEMPTED,
+                detailOf(target, true, sincePost, landed, true)
+            )
         }
 
         val notificationDetail = detailOf(target, live != null, sincePost, false, true, retried = true)
 
-        // The notification route did not land. Use the chat route when it is available.
+        // Nothing was accepted through the notification, so the chat route is the first
+        // attempt here, not a repeat of one that went out.
         if (Prefs.chatFallback(this)) {
             val service = ReplyAccessibilityService.current()
             if (service == null || !ReplyAccessibilityService.isEnabled(this)) {
@@ -360,10 +370,7 @@ class WaReplyListener : NotificationListenerService() {
             )
         }
 
-        return Delivery(
-            if (accepted) STATUS_ATTEMPTED else STATUS_SEND_FAILED,
-            notificationDetail
-        )
+        return Delivery(STATUS_SEND_FAILED, notificationDetail)
     }
 
     /**
@@ -429,6 +436,7 @@ class WaReplyListener : NotificationListenerService() {
 
     companion object {
         private const val TAG = "WaReply"
+        private const val CONFIRM_TRIES_FOR_LOG = 2
         private const val FALLBACK = "👍"
 
         @Volatile

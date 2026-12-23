@@ -79,4 +79,4 @@ gradle :app:assembleRelease
 
 الـAPK بيتبني كمان أوتوماتيك على GitHub Actions (`.github/workflows/build.yml`) مع كل push على `main`، والـRelease بيتعمل لما تعمل tag زي `v1.0.0`.
 
-> ملاحظة: الـkeystore (`keystore/wa-ai-reply.jks`) متحفوظ في الريبو عشان التحديثات تتركب فوق بعضها. ده مش مقبول لتطبيق فيه بيانات حقيقية، لكن هنا التطبيق شخصي والـAPK نفسه عام.
+> ملاحظة: مفتاح التوقيع مش في الريبو، وباسورداته مش في الكود. البيلد في GitHub Actions بياخد المفتاح والباسوردات من Repository secrets (`SIGNING_KEYSTORE_BASE64` و`SIGNING_STORE_PASSWORD` و`SIGNING_KEY_PASSWORD`). المفتاح القديم اللي كان في الريبو اتشال، وأي نسخة جديدة بتوقيع جديد لازم تتركب بعد مسح القديمة.
